@@ -340,3 +340,266 @@ main {
     transition: none;
   }
 }
+
+.hero {
+  position: relative;
+  overflow: hidden;
+  border-bottom: 1px dashed #f0e7d566;
+}
+
+.hero-bg {
+  position: absolute;
+  inset: 0;
+}
+
+.hero-ov {
+  position: absolute;
+  inset: 0;
+  background: #212842cc;
+}
+
+.hero-in {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1.2fr 1fr;
+  gap: 30px;
+  align-items: center;
+  max-width: 1080px;
+  margin: 0 auto;
+  padding: 70px 20px 110px;
+}
+
+.hero-txt {
+  min-width: 0;
+}
+
+.sticker {
+  display: inline-block;
+  background: var(--cream);
+  color: var(--blue);
+  font: 700 16px var(--bona);
+  padding: 8px 18px;
+  border-radius: 999px;
+  border: 2px dashed var(--blue);
+  transform: rotate(-4deg);
+  box-shadow: 0 0 0 4px var(--cream);
+}
+
+.hero h1 {
+  margin: 24px 0;
+  font: 700 clamp(40px, 8.4vw, 86px) / 1.05 var(--bona);
+  overflow-wrap: break-word;
+}
+
+.hero h1 em {
+  display: inline-block;
+  padding: 0 0.2em;
+  background: var(--cream);
+  color: var(--blue);
+  font-style: normal;
+  transform: rotate(-1.5deg);
+}
+
+.slogan {
+  max-width: 500px;
+  font-size: 18px;
+  opacity: 0.92;
+}
+
+.btns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  margin-top: 30px;
+}
+
+.btn {
+  display: inline-block;
+  padding: 14px 30px;
+  border: 2px solid var(--cream);
+  font-weight: 700;
+  text-align: center;
+  text-decoration: none;
+  transition: transform 0.2s;
+}
+
+.btn.f {
+  background: var(--cream);
+  color: var(--blue);
+  transform: rotate(1deg);
+}
+
+.btn.o {
+  background: none;
+  color: var(--cream);
+  transform: rotate(-1deg);
+}
+
+.btn:hover {
+  transform: rotate(-2deg) scale(1.05);
+}
+
+.collage {
+  position: relative;
+  height: 400px;
+}
+
+.pol {
+  position: absolute;
+  width: 190px;
+  padding: 10px 10px 40px;
+  background: var(--cream);
+  color: var(--blue);
+  box-shadow: 6px 8px 0 #0004;
+}
+
+.pol i {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  background: var(--blue);
+  color: var(--cream);
+  font: 400 54px var(--bona);
+  font-style: normal;
+}
+
+.pol span {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 10px;
+  text-align: center;
+  font: italic 400 17px var(--bona);
+}
+
+.p1 {
+  top: 0;
+  left: 6%;
+  z-index: 3;
+  transform: rotate(-7deg);
+}
+
+.p2 {
+  top: 90px;
+  right: 0;
+  z-index: 2;
+  transform: rotate(6deg);
+}
+
+.p3 {
+  bottom: 0;
+  left: 22%;
+  z-index: 1;
+  transform: rotate(-2deg);
+}
+
+.tape {
+  position: absolute;
+  top: -12px;
+  left: 50%;
+  width: 84px;
+  height: 24px;
+  margin-left: -42px;
+  background: #d8c79ecc;
+  transform: rotate(-3deg);
+  z-index: 2;
+}
+
+.tape.r {
+  transform: rotate(4deg);
+}
+
+.star {
+  position: absolute;
+  top: -18px;
+  right: 6%;
+}
+
+.arrow {
+  position: absolute;
+  bottom: 30px;
+  right: 4%;
+}
+
+.ticker {
+  position: absolute;
+  left: -10px;
+  right: -10px;
+  bottom: 14px;
+  overflow: hidden;
+  white-space: nowrap;
+  padding: 11px 0;
+  background: var(--cream);
+  color: var(--blue);
+  border-block: 2px solid var(--blue);
+  font: 700 21px var(--bona);
+  transform: rotate(-1.2deg);
+}
+
+.ticker div {
+  display: inline-block;
+  animation: ticker-move 40s linear infinite;
+}
+
+@keyframes ticker-move {
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+@media (max-width: 800px) {
+  .hero-in {
+    grid-template-columns: 1fr;
+    padding-top: 50px;
+  }
+
+  .btns {
+    flex-direction: column;
+  }
+
+  .btn {
+    width: 100%;
+  }
+
+  .collage {
+    display: flex;
+    align-items: flex-start;
+    justify-content: center;
+    gap: 12px;
+    height: auto;
+    padding-top: 14px;
+  }
+
+  .pol {
+    position: relative;
+    inset: auto;
+    flex: 1 1 0;
+    min-width: 0;
+    width: auto;
+    padding: 8px 8px 34px;
+  }
+
+  .pol i {
+    font-size: 34px;
+  }
+
+  .pol span {
+    bottom: 8px;
+    font-size: 12px;
+  }
+
+  .star,
+  .arrow {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ticker div {
+    animation: none;
+  }
+
+  .btn {
+    transition: none;
+  }
+}
