@@ -17,7 +17,7 @@ class Settings(BaseSettings):
     """Глобальні налаштування застосунку.
 
     Атрибути:
-        DATABASE_URL: Рядок підключення до PostgreSQL
+        DATABASE_URL: Рядок підключення до PostgreSQL (локальний Docker або Supabase).
         ECHO_DB: Якщо ``True`` — SQLAlchemy виводить усі SQL-запити в лог.
             Корисно для налагодження, на продакшені має бути ``False``.
         CORS_ORIGINS: Список доменів (Origins), яким дозволено звертатися
@@ -41,7 +41,9 @@ class Settings(BaseSettings):
         extra="ignore",
     )
 
-    DATABASE_URL: PostgresDsn
+    DATABASE_URL: PostgresDsn = PostgresDsn(
+        "postgresql+asyncpg://postgres:postgres@localhost:5432/student_council"
+    )
     ECHO_DB: bool = False
 
     CORS_ORIGINS: Annotated[list[str], NoDecode] = ["http://localhost:3000"]
