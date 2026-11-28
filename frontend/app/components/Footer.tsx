@@ -6,8 +6,8 @@ const CONTACTS = {
 } as const;
 
 const PARTNERS = [
-  { name: 'GlobalLogic', href: 'http://www.globallogic.com.ua/uk/' },
-  { name: 'SoftServe', href: 'http://softserve.ua/' },
+  { name: 'GlobalLogic', href: 'https://www.globallogic.com.ua/uk/' },
+  { name: 'SoftServe', href: 'https://softserve.ua/' },
 ] as const;
 
 export default function Footer() {
@@ -19,9 +19,8 @@ export default function Footer() {
           <span>Контакти</span>
         </h2>
         <p className="ftr-lead">Є ідея чи питання? Пишіть нам куди зручно.</p>
-
         <div className="ftr-links">
-          
+          <a href={'mailto:' + CONTACTS.email}>✉ Пошта студради</a>
           <a href={CONTACTS.telegram} target="_blank" rel="noopener noreferrer">
             ✈ Telegram голови
           </a>
