@@ -6,14 +6,19 @@ backend/
 ├── main.py              # FastAPI-застосунок, middleware, ендпоінти
 ├── config.py            # Налаштування зі змінних оточення (.env)
 ├── database.py          # Async engine, сесії, Base для моделей
+├── core/                # Безпека, хешування паролів і JWT
+│   └── security.py      # bcrypt та PyJWT-токени
 ├── crud/                # Репозиторії та логіка взаємодії з БД
 │   └── news.py          # CRUD та дедуплікація новин і подій
 ├── models/              # SQLAlchemy-моделі (таблиці БД)
-│   └── news.py          # Новини та анонси подій (таблиця news)
+│   ├── news.py          # Новини та анонси подій (таблиця news)
+│   └── user.py          # Адміністратори сайту (таблиця users)
 ├── routers/             # HTTP-роутери FastAPI
+│   ├── auth.py          # POST /auth/login та get_current_user
 │   └── news.py          # Ендпоінти /news
 ├── schemas/             # Pydantic-схеми запитів і відповідей
-│   └── news.py          # NewsCreate, NewsResponse
+│   ├── news.py          # NewsCreate, NewsResponse
+│   └── user.py          # LoginRequest, TokenResponse, UserResponse
 ├── alembic.ini          # Конфіг Alembic
 └── alembic/
     ├── env.py           # Підключення Alembic до БД і моделей

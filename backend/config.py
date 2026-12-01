@@ -33,6 +33,11 @@ class Settings(BaseSettings):
 
             Формат — рядок з адресами через кому (пробіли ігноруються).
             Також підтримується JSON-масив: ``["https://a.com","https://b.com"]``.
+        JWT_SECRET_KEY: Секретний ключ для підпису JWT-токенів (мінімум 32 символи
+            для ``HS256``). На продакшені обов'язково задається через ``.env``.
+        JWT_ALGORITHM: Алгоритм підпису JWT-токенів (за замовчуванням ``HS256``).
+        ACCESS_TOKEN_EXPIRE_MINUTES: Час життя access-токена у хвилинах
+            (за замовчуванням ``1440`` — 24 години).
     """
 
     model_config = SettingsConfigDict(
@@ -47,6 +52,10 @@ class Settings(BaseSettings):
     ECHO_DB: bool = False
 
     CORS_ORIGINS: Annotated[list[str], NoDecode] = ["http://localhost:3000"]
+
+    JWT_SECRET_KEY: str = "dev-only-secret-key-change-in-production-32chars"
+    JWT_ALGORITHM: str = "HS256"
+    ACCESS_TOKEN_EXPIRE_MINUTES: int = 1440
 
     @field_validator("CORS_ORIGINS", mode="before")
     @classmethod
