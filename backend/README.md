@@ -6,8 +6,14 @@ backend/
 ├── main.py              # FastAPI-застосунок, middleware, ендпоінти
 ├── config.py            # Налаштування зі змінних оточення (.env)
 ├── database.py          # Async engine, сесії, Base для моделей
+├── crud/                # Репозиторії та логіка взаємодії з БД
+│   └── news.py          # CRUD та дедуплікація новин і подій
 ├── models/              # SQLAlchemy-моделі (таблиці БД)
 │   └── news.py          # Новини та анонси подій (таблиця news)
+├── routers/             # HTTP-роутери FastAPI
+│   └── news.py          # Ендпоінти /news
+├── schemas/             # Pydantic-схеми запитів і відповідей
+│   └── news.py          # NewsCreate, NewsResponse
 ├── alembic.ini          # Конфіг Alembic
 └── alembic/
     ├── env.py           # Підключення Alembic до БД і моделей
