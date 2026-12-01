@@ -12,7 +12,9 @@ from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import text
 
 from config import settings
-from database import Base, close_db, engine
+from database import close_db, engine
+from models import Base
+from routers.news import router as news_router
 
 
 @asynccontextmanager
@@ -36,6 +38,8 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+app.include_router(news_router)
 
 
 @app.get("/health")
