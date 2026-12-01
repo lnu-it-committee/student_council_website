@@ -8,7 +8,8 @@
 """
 
 from database import Base
+from models.feedback import Feedback
 from models.news import News, NewsSource
 from models.user import User
 
-__all__ = ["Base", "News", "NewsSource", "User"]
+__all__ = ["Base", "Feedback", "News", "NewsSource", "User"]
