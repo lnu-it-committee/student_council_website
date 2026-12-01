@@ -65,8 +65,10 @@ python -m venv venv
 source venv/bin/activate  # Для Windows: venv\Scripts\activate
 pip install -r requirements.txt
 cp .env.example .env      # Додайте свої локальні ключі
+alembic upgrade head
 uvicorn main:app --reload
 ```
+`alembic upgrade head` створює в базі всі таблиці через міграції. Детальніше про міграції — у [backend/README.md](backend/README.md#міграції-бази-даних-alembic).
 
 #### Крок 3. Налаштування Frontend
 ```bash
