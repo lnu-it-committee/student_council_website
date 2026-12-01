@@ -9,5 +9,6 @@
 
 from database import Base
 from models.news import News, NewsSource
+from models.user import User
 
-__all__ = ["Base", "News", "NewsSource"]
+__all__ = ["Base", "News", "NewsSource", "User"]

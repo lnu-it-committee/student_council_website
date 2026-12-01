@@ -14,11 +14,14 @@ from crud.news import (
 )
 from database import get_db
 from models.news import News
+from models.user import User
+from routers.auth import get_current_user
 from schemas.news import NewsCreate, NewsResponse
 
 router = APIRouter(prefix="/news", tags=["news"])
 
 DbSession = Annotated[AsyncSession, Depends(get_db)]
+CurrentUser = Annotated[User, Depends(get_current_user)]
 
 
 @router.get("", response_model=list[NewsResponse])
@@ -54,9 +57,16 @@ async def retrieve_news(id: int, db: DbSession) -> News:
     "",
     response_model=NewsResponse,
     status_code=status.HTTP_201_CREATED,
-    responses={409: {"description": "Дублікат новини"}},
+    responses={
+        401: {"description": "Необхідна авторизація"},
+        409: {"description": "Дублікат новини"},
+    },
 )
-async def create_news_item(payload: NewsCreate, db: DbSession) -> News:
+async def create_news_item(
+    payload: NewsCreate,
+    db: DbSession,
+    _current_user: CurrentUser,
+) -> News:
     """Створює нову новину або анонс події вручну (``source="manual"``)."""
     try:
         return await create_news(db, payload)
@@ -70,9 +80,16 @@ async def create_news_item(payload: NewsCreate, db: DbSession) -> News:
 @router.delete(
     "/{id}",
     status_code=status.HTTP_204_NO_CONTENT,
-    responses={404: {"description": "Новину не знайдено"}},
+    responses={
+        401: {"description": "Необхідна авторизація"},
+        404: {"description": "Новину не знайдено"},
+    },
 )
-async def delete_news_item(id: int, db: DbSession) -> None:
+async def delete_news_item(
+    id: int,
+    db: DbSession,
+    _current_user: CurrentUser,
+) -> None:
     """Видаляє новину або подію за її ``id``."""
     deleted = await delete_news(db, id)
     if not deleted:
