@@ -33,7 +33,4 @@ class Document(Base):
     )
 
     def __repr__(self) -> str:
-        return (
-            f"<Document id={self.id} category={self.category!r} "
-            f"title={self.title[:30]!r}>"
-        )
+        return f"<Document id={self.id} category={self.category!r} title={self.title[:30]!r}>"

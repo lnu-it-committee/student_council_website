@@ -8,7 +8,6 @@ from crud.documents import (
     delete_document,
     get_documents_list,
 )
-
 from database import get_db
 from models.document import Document, DocumentCategory
 from models.user import User
