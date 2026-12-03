@@ -9,7 +9,7 @@ from config import settings
 from database import close_db, engine
 from routers.auth import router as auth_router
 from routers.news import router as news_router
-
+from routers.documents import router as documents_router
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI) -> AsyncGenerator[None, None]:
@@ -29,8 +29,7 @@ app.add_middleware(
 
 app.include_router(auth_router)
 app.include_router(news_router)
-
-
+app.include_router(documents_router)
 @app.get("/health")
 async def health() -> dict[str, str]:
     try:

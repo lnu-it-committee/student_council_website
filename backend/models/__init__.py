@@ -10,5 +10,6 @@
 from database import Base
 from models.news import News, NewsSource
 from models.user import User
+from models.document import Document,DocumentCategory
 
-__all__ = ["Base", "News", "NewsSource", "User"]
+__all__ = ["Base", "News", "NewsSource", "User","Document","DocumentCategory"]
