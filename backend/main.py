@@ -8,6 +8,7 @@ from sqlalchemy import text
 from config import settings
 from database import close_db, engine
 from routers.auth import router as auth_router
+from routers.documents import router as documents_router
 from routers.feedback import router as feedback_router
 from routers.news import router as news_router
 
@@ -30,6 +31,9 @@ app.add_middleware(
 
 app.include_router(auth_router)
 app.include_router(news_router)
+
+app.include_router(documents_router)
+
 app.include_router(feedback_router)
 
 
