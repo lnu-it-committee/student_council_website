@@ -1,7 +1,7 @@
 """create documents table 
 
 Revision ID: 88810e0d893d
-Revises: 7e65954b6f30
+Revises: c4f2a9e1d3b8
 Create Date: 2026-12-02 21:58:39.605125
 
 """
@@ -13,7 +13,7 @@ from alembic import op
 
 
 revision: str = '88810e0d893d'
-down_revision: str | Sequence[str] | None = '7e65954b6f30'
+down_revision: str | Sequence[str] | None = 'c4f2a9e1d3b8'
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
