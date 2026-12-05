@@ -36,3 +36,24 @@ async def get_feedback_list(
     )
     result = await db.execute(stmt)
     return list(result.scalars().all())
+
+
+async def resolve_feedback(db: AsyncSession, feedback_id: int) -> Feedback | None:
+
+    feedback = await db.get(Feedback, feedback_id)
+    if feedback is None:
+        return None
+    if not feedback.is_resolved:
+        feedback.is_resolved = True
+        await db.commit()
+        await db.refresh(feedback)
+    return feedback
+
+
+async def delete_feedback(db: AsyncSession, feedback_id: int) -> bool:
+    feedback = await db.get(Feedback, feedback_id)
+    if feedback is None:
+        return False
+    await db.delete(feedback)
+    await db.commit()
+    return True
