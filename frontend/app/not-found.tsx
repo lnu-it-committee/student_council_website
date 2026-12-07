@@ -6,7 +6,9 @@ export default function NotFound() {
       <div className="not-found-inner">
         <div className="not-found-art" aria-hidden="true">
           <span className="not-found-note">здається, тут порожньо</span>
-          <span className="not-found-number">404</span>
+          <span className="not-found-number">
+            <span>4</span><span>0</span><span>4</span>
+          </span>
           <span className="not-found-equation">∑ x = ?</span>
         </div>
         <div className="not-found-copy">

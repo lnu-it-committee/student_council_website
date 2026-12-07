@@ -373,7 +373,9 @@ main {
   display: grid;
   min-height: 330px;
   place-items: center;
-  border: 1px dashed #f0e7d566;
+  background: var(--cream);
+  color: var(--blue);
+  box-shadow: 8px 10px 0 #0004;
   transform: rotate(-2deg);
 }
 
@@ -382,7 +384,7 @@ main {
   position: absolute;
   width: 42px;
   height: 42px;
-  border: 2px solid var(--cream);
+  border: 2px solid var(--blue);
   content: '';
   opacity: 0.45;
 }
@@ -403,10 +405,29 @@ main {
 }
 
 .not-found-number {
-  color: var(--cream);
+  display: flex;
+  align-items: center;
+  gap: 0.015em;
+  color: var(--blue);
   font: 700 clamp(112px, 20vw, 210px) / 0.9 var(--bona);
   letter-spacing: -0.08em;
-  text-shadow: 8px 8px 0 #f0e7d522;
+}
+
+.not-found-number span {
+  display: inline-block;
+  text-shadow: 5px 5px 0 #21284222;
+}
+
+.not-found-number span:nth-child(1) {
+  transform: rotate(-9deg) translateY(-5px);
+}
+
+.not-found-number span:nth-child(2) {
+  transform: rotate(7deg) translateY(9px) scale(0.92);
+}
+
+.not-found-number span:nth-child(3) {
+  transform: rotate(-4deg) translateY(-8px) scale(1.04);
 }
 
 .not-found-equation {
@@ -414,6 +435,7 @@ main {
   right: 12%;
   bottom: 27px;
   font: italic 24px var(--bona);
+  color: var(--blue);
   opacity: 0.7;
   transform: rotate(5deg);
 }
@@ -483,16 +505,21 @@ main {
 }
 
 .page-loading-card {
+  position: relative;
   display: grid;
   justify-items: center;
   gap: 8px;
-  padding: 36px 52px;
-  border: 1px dashed #f0e7d566;
+  min-width: min(280px, 100%);
+  padding: 42px 52px 36px;
+  background: var(--cream);
+  color: var(--blue);
+  box-shadow: 6px 8px 0 #0004;
   text-align: center;
 }
 
 .page-loading-symbol {
   font: 700 64px / 1 var(--bona);
+  color: var(--blue);
   animation: loading-turn 2s ease-in-out infinite;
 }
 
@@ -502,7 +529,7 @@ main {
 }
 
 .page-loading-dots {
-  color: var(--cream);
+  color: var(--blue);
   letter-spacing: 0.35em;
   animation: loading-pulse 1.2s ease-in-out infinite;
 }
