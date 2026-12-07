@@ -67,3 +67,7 @@ class FeedbackResponse(BaseModel):
     message: str
     created_at: datetime
     is_resolved: bool
+
+
+class FeedbackUpdate(BaseModel):
+    is_resolved: bool = True

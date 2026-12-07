@@ -5,12 +5,17 @@ from typing import Annotated
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from crud.feedback import create_feedback, delete_feedback, get_feedback_list, resolve_feedback
+from crud.feedback import (
+    create_feedback,
+    delete_feedback,
+    get_feedback_list,
+    update_feedback_resolved,
+)
 from database import get_db
 from models.feedback import Feedback
 from models.user import User
 from routers.auth import get_current_user
-from schemas.feedback import FeedbackCreate, FeedbackResponse
+from schemas.feedback import FeedbackCreate, FeedbackResponse, FeedbackUpdate
 from services.telegram_notify import notify_telegram
 
 router = APIRouter(prefix="/feedback", tags=["feedback"])
@@ -66,8 +71,10 @@ async def list_feedback(
         404: {"description": "Звернення не знайдено"},
     },
 )
-async def update_feedback(feedback_id: int, db: DbSession, _current_user: CurrentUser) -> Feedback:
-    feedback = await resolve_feedback(db, feedback_id)
+async def update_feedback(
+    feedback_id: int, payload: FeedbackUpdate, db: DbSession, _current_user: CurrentUser
+) -> Feedback:
+    feedback = await update_feedback_resolved(db, feedback_id, payload)
     if feedback is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Звернення не знайдено")
 
