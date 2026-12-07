@@ -45,7 +45,7 @@ async def update_feedback_resolved(
     feedback = await db.get(Feedback, feedback_id)
     if feedback is None:
         return None
-    if not feedback.is_resolved != payload.is_resolved:
+    if  feedback.is_resolved != payload.is_resolved:
         feedback.is_resolved = payload.is_resolved
         await db.commit()
         await db.refresh(feedback)
