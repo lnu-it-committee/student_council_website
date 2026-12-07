@@ -4,7 +4,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from models.feedback import Feedback
-from schemas.feedback import FeedbackCreate
+from schemas.feedback import FeedbackCreate, FeedbackUpdate
 
 
 async def create_feedback(db: AsyncSession, data: FeedbackCreate) -> Feedback:
@@ -36,3 +36,26 @@ async def get_feedback_list(
     )
     result = await db.execute(stmt)
     return list(result.scalars().all())
+
+
+async def update_feedback_resolved(
+    db: AsyncSession, feedback_id: int, payload: FeedbackUpdate
+) -> Feedback | None:
+
+    feedback = await db.get(Feedback, feedback_id)
+    if feedback is None:
+        return None
+    if feedback.is_resolved != payload.is_resolved:
+        feedback.is_resolved = payload.is_resolved
+        await db.commit()
+        await db.refresh(feedback)
+    return feedback
+
+
+async def delete_feedback(db: AsyncSession, feedback_id: int) -> bool:
+    feedback = await db.get(Feedback, feedback_id)
+    if feedback is None:
+        return False
+    await db.delete(feedback)
+    await db.commit()
+    return True
