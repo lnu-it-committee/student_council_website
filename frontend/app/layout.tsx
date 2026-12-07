@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { Bona_Nova, Raleway } from 'next/font/google';
+import { siteMetadata } from '@/lib/metadata';
 import './globals.css';
 import Header from './components/Header';
 import Footer from './components/Footer';
@@ -18,14 +19,7 @@ const raleway = Raleway({
   display: 'swap',
 });
 
-export const metadata: Metadata = {
-  title: {
-    default: 'Студентська рада ФПМІ',
-    template: '%s · Студентська рада ФПМІ',
-  },
-  description:
-    'Студентська рада факультету прикладної математики та інформатики ЛНУ імені Івана Франка.',
-};
+export const metadata: Metadata = siteMetadata;
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
