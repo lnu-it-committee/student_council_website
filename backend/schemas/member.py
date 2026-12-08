@@ -83,4 +83,3 @@ class MemberResponse(BaseModel):
     photo_url: str | None
     telegram_url: str | None
     display_order: int
-

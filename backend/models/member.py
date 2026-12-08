@@ -26,4 +26,3 @@ class Member(Base):
     def __repr__(self) -> str:
         """Короткий опис учасника для логів і налагодження."""
         return f"<Member id={self.id} name={self.name!r} role={self.role!r}>"
-
