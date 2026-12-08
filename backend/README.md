@@ -7,23 +7,48 @@ backend/
 ├── config.py            # Налаштування зі змінних оточення (.env)
 ├── database.py          # Async engine, сесії, Base для моделей
 ├── core/                # Безпека, хешування паролів і JWT
+│   ├── init_admins.py   # Створення базових акаунтів адмінів при старті
 │   └── security.py      # bcrypt та PyJWT-токени
 ├── crud/                # Репозиторії та логіка взаємодії з БД
-│   └── news.py          # CRUD та дедуплікація новин і подій
+│   ├── news.py          # CRUD та дедуплікація новин і подій
+│   └── user.py          # CRUD адміністраторів
 ├── models/              # SQLAlchemy-моделі (таблиці БД)
 │   ├── news.py          # Новини та анонси подій (таблиця news)
 │   └── user.py          # Адміністратори сайту (таблиця users)
 ├── routers/             # HTTP-роутери FastAPI
+│   ├── admins.py        # Ендпоінти /admins (керування адмінами)
 │   ├── auth.py          # POST /auth/login та get_current_user
 │   └── news.py          # Ендпоінти /news
 ├── schemas/             # Pydantic-схеми запитів і відповідей
 │   ├── news.py          # NewsCreate, NewsResponse
-│   └── user.py          # LoginRequest, TokenResponse, UserResponse
+│   └── user.py          # LoginRequest, TokenResponse, UserResponse, AdminCreate
 ├── alembic.ini          # Конфіг Alembic
 └── alembic/
     ├── env.py           # Підключення Alembic до БД і моделей
     └── versions/        # Файли міграцій
 ```
+
+## Адміністратори
+
+Публічної реєстрації немає. Доступ до адмін-панелі спочатку мають три **базові акаунти**, які створюються автоматично при старті бекенду з даних `backend/.env`:
+
+| Акаунт | Змінні в `.env` |
+|---|---|
+| Голова Студради | `INIT_ADMIN_CHAIR_EMAIL`, `INIT_ADMIN_CHAIR_PASSWORD` |
+| Голова ІТ-комітету | `INIT_ADMIN_IT_HEAD_EMAIL`, `INIT_ADMIN_IT_HEAD_PASSWORD` |
+| Загальний акаунт факультету | `INIT_ADMIN_FACULTY_EMAIL`, `INIT_ADMIN_FACULTY_PASSWORD` |
+
+- Акаунт створюється, лише якщо такого email ще немає в таблиці `users`. Наявні акаунти (і їхні паролі) не змінюються.
+- Акаунт без email або пароля (або з паролем коротшим за 8 символів) не створюється — у лог пишеться попередження.
+- Якщо видалити базовий акаунт, після перезапуску він з'явиться знову. Щоб цього не було — приберіть його змінні з `.env`.
+
+Далі будь-який адмін керує іншими через адмін-панель або API (усі ендпоінти потребують JWT-токена):
+
+| Метод | Шлях | Що робить |
+|---|---|---|
+| `GET` | `/admins` | Список адміністраторів |
+| `POST` | `/admins` | Додати адміна: `{"email": "...", "password": "..."}` + опціонально `full_name`, `role`. Дублікат email → `409` |
+| `DELETE` | `/admins/{id}` | Видалити адміна. Видалити себе не можна → `400` |
 
 ## Міграції бази даних (Alembic)
 

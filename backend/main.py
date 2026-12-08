@@ -6,7 +6,9 @@ from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import text
 
 from config import settings
+from core.init_admins import init_base_admins
 from database import close_db, engine
+from routers.admins import router as admins_router
 from routers.auth import router as auth_router
 from routers.documents import router as documents_router
 from routers.feedback import router as feedback_router
@@ -16,6 +18,14 @@ from routers.news import router as news_router
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI) -> AsyncGenerator[None, None]:
+    """Дії при старті та зупинці застосунку.
+
+    При старті створює відсутні базові акаунти адміністраторів (Голова
+    Студради, Голова ІТ-комітету, загальний акаунт факультету) з даних
+    ``.env`` — див. ``core/init_admins.py``. При зупинці закриває пул
+    з'єднань з базою.
+    """
+    await init_base_admins()
     yield
     await close_db()
 
@@ -31,6 +41,7 @@ app.add_middleware(
 )
 
 app.include_router(auth_router)
+app.include_router(admins_router)
 app.include_router(news_router)
 
 app.include_router(documents_router)
