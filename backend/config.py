@@ -38,6 +38,20 @@ class Settings(BaseSettings):
         JWT_ALGORITHM: Алгоритм підпису JWT-токенів (за замовчуванням ``HS256``).
         ACCESS_TOKEN_EXPIRE_MINUTES: Час життя access-токена у хвилинах
             (за замовчуванням ``1440`` — 24 години).
+        INIT_ADMIN_CHAIR_EMAIL / INIT_ADMIN_CHAIR_PASSWORD: Базовий акаунт
+            Голови Студради.
+        INIT_ADMIN_IT_HEAD_EMAIL / INIT_ADMIN_IT_HEAD_PASSWORD: Базовий акаунт
+            Голови ІТ-комітету.
+        INIT_ADMIN_FACULTY_EMAIL / INIT_ADMIN_FACULTY_PASSWORD: Загальний
+            акаунт факультету.
+
+            Ці три акаунти автоматично створюються при старті застосунку
+            (``core/init_admins.py``), якщо такого email ще немає в таблиці
+            ``users``. Паролів за замовчуванням навмисно немає: якщо для
+            акаунта не задано email або пароль, він просто не створюється
+            (у лог пишеться попередження). Порожній рядок вважається
+            «не задано» — щоб змінна виду ``INIT_ADMIN_CHAIR_PASSWORD=``
+            не створила акаунт з порожнім паролем.
     """
 
     model_config = SettingsConfigDict(
@@ -59,6 +73,29 @@ class Settings(BaseSettings):
 
     TELEGRAM_BOT_TOKEN: str | None = None
     TELEGRAM_ADMIN_CHAT_ID: str | None = None
+
+    INIT_ADMIN_CHAIR_EMAIL: str | None = None
+    INIT_ADMIN_CHAIR_PASSWORD: str | None = None
+    INIT_ADMIN_IT_HEAD_EMAIL: str | None = None
+    INIT_ADMIN_IT_HEAD_PASSWORD: str | None = None
+    INIT_ADMIN_FACULTY_EMAIL: str | None = None
+    INIT_ADMIN_FACULTY_PASSWORD: str | None = None
+
+    @field_validator(
+        "INIT_ADMIN_CHAIR_EMAIL",
+        "INIT_ADMIN_CHAIR_PASSWORD",
+        "INIT_ADMIN_IT_HEAD_EMAIL",
+        "INIT_ADMIN_IT_HEAD_PASSWORD",
+        "INIT_ADMIN_FACULTY_EMAIL",
+        "INIT_ADMIN_FACULTY_PASSWORD",
+        mode="before",
+    )
+    @classmethod
+    def blank_to_none(cls, value: str | None) -> str | None:
+        """Перетворює порожнє значення змінної оточення (або самі пробіли) на ``None``."""
+        if isinstance(value, str) and not value.strip():
+            return None
+        return value
 
     @field_validator("CORS_ORIGINS", mode="before")
     @classmethod

@@ -2,25 +2,41 @@ from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import text
 
 from config import settings
+from core.errors import validation_exception_handler
+from core.init_admins import init_base_admins
+from core.logging_setup import setup_logging
 from database import close_db, engine
+from routers.admins import router as admins_router
 from routers.auth import router as auth_router
 from routers.documents import router as documents_router
 from routers.feedback import router as feedback_router
 from routers.members import router as members_router
 from routers.news import router as news_router
 
+setup_logging()
+
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI) -> AsyncGenerator[None, None]:
+    """Дії при старті та зупинці застосунку.
+
+    При старті створює відсутні базові акаунти адміністраторів (Голова
+    Студради, Голова ІТ-комітету, загальний акаунт факультету) з даних
+    ``.env`` — див. ``core/init_admins.py``. При зупинці закриває пул
+    з'єднань з базою.
+    """
+    await init_base_admins()
     yield
     await close_db()
 
 
 app = FastAPI(title="StudRada Site", lifespan=lifespan)
+app.add_exception_handler(RequestValidationError, validation_exception_handler)
 
 app.add_middleware(
     CORSMiddleware,
@@ -31,6 +47,7 @@ app.add_middleware(
 )
 
 app.include_router(auth_router)
+app.include_router(admins_router)
 app.include_router(news_router)
 
 app.include_router(documents_router)
