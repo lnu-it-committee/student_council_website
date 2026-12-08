@@ -4,6 +4,7 @@
 ```text
 backend/
 ├── main.py              # FastAPI-застосунок, middleware, ендпоінти
+├── tests/               # Інтеграційні тести (pytest)
 ├── config.py            # Налаштування зі змінних оточення (.env)
 ├── database.py          # Async engine, сесії, Base для моделей
 ├── core/                # Безпека, хешування паролів і JWT
@@ -92,3 +93,32 @@ Alembic бере адресу бази зі змінної `DATABASE_URL` (фа�
 | `alembic history` | Список усіх міграцій |
 | `alembic check` | Перевірити, чи моделі збігаються з базою (чи не забули міграцію) |
 | `alembic upgrade head --sql` | Показати SQL міграцій, не виконуючи його |
+
+## Тести (pytest)
+
+Інтеграційні тести лежать у `backend/tests/` і перевіряють API на справжній базі PostgreSQL: `/health`, вхід в адмінку (`/auth/login`), захист і роботу `POST /news` та `DELETE /news/{id}` (зокрема `409` на дублікат).
+
+### Запуск локально
+1. Запустіть PostgreSQL (з кореня репозиторію): `docker compose up -d postgres`.
+2. Встановіть залежності для розробки:
+   ```bash
+   cd backend
+   pip install -r requirements-dev.txt
+   ```
+3. Запустіть тести:
+   ```bash
+   pytest
+   ```
+
+Тести використовують **окрему базу** `student_council_test` (створюється автоматично, на неї накочуються всі міграції), тож ваші локальні дані не постраждають. Інша адреса задається змінною `TEST_DATABASE_URL`, назва бази обов'язково має містити `test` — тести очищають таблиці перед кожним запуском.
+
+### CI
+У GitHub Actions (`.github/workflows/lint.yml`) тести запускаються на кожен PR із тестовим сервісом PostgreSQL. Якщо хоч один тест падає — перевірка бекенду стає червоною.
+
+Після тестів CI виконує `alembic check`: якщо модель змінили, а міграцію не створили, перевірка теж впаде. Версія Ruff зафіксована в `requirements-dev.txt`, щоб нове оновлення Ruff не ламало CI несподівано.
+
+### Як додати тест
+- Новий файл `tests/test_<що>.py`, функції `async def test_...(client, ...)`.
+- Готові фікстури з `tests/conftest.py`: `client` (HTTP-клієнт до застосунку), `admin` (адмін у базі), `auth_headers` (заголовок з JWT-токеном), `make_admin` (адмін з іншими даними, напр. неактивний).
+- Константи й допоміжні функції (`ADMIN_EMAIL`, `ADMIN_PASSWORD`, `create_admin`, `set_admin_active`, `delete_admin`) імпортуйте з `tests.helpers`, а не з `conftest.py`.
+- `client` не запускає `lifespan` застосунку, тобто startup-логіка з `main.py` у тестах не виконується.
