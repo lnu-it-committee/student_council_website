@@ -16,6 +16,10 @@
     5. HTTP-запити йдуть напряму в FastAPI через ``httpx.ASGITransport`` —
        без запуску uvicorn і без мережі.
 
+Константи (``ADMIN_EMAIL``, ``ADMIN_PASSWORD``) і функції для роботи з
+адмінами в базі лежать у ``tests/helpers.py`` — тести імпортують їх звідти,
+а не з цього файлу.
+
 Усі async-тести й фікстури працюють в одному event loop на всю сесію
 (налаштування ``asyncio_default_*_loop_scope`` у ``pyproject.toml``): пул
 з'єднань ``asyncpg`` у ``database.engine`` прив'язаний до loop, у якому
@@ -30,15 +34,14 @@ from pathlib import Path
 import asyncpg
 import httpx
 import pytest
-from sqlalchemy.engine import make_url
+from sqlalchemy.engine import URL, make_url
+
+from tests.helpers import ADMIN_EMAIL, ADMIN_PASSWORD, MakeAdmin, create_admin
 
 DEFAULT_TEST_DATABASE_URL = (
     "postgresql+asyncpg://postgres:postgres@localhost:5432/student_council_test"
 )
 BACKEND_DIR = Path(__file__).resolve().parents[1]
-
-ADMIN_EMAIL = "admin@example.com"
-ADMIN_PASSWORD = "admin-password-1"
 
 
 def pytest_configure(config: pytest.Config) -> None:
@@ -46,10 +49,12 @@ def pytest_configure(config: pytest.Config) -> None:
 
     ``config.py`` читає налаштування в момент першого імпорту, тому змінну
     треба виставити тут — pytest викликає цей хук раніше, ніж збирає тести.
+    Порожнє ``TEST_DATABASE_URL=""`` вважається незаданим. Перевірка, що
+    назва бази містить ``test``, не залежить від регістру (``My_TEST_db`` теж ок).
     """
-    test_url = os.environ.get("TEST_DATABASE_URL", DEFAULT_TEST_DATABASE_URL)
+    test_url = os.environ.get("TEST_DATABASE_URL") or DEFAULT_TEST_DATABASE_URL
     database = make_url(test_url).database or ""
-    if "test" not in database:
+    if "test" not in database.lower():
         pytest.exit(
             f"TEST_DATABASE_URL має вказувати на тестову базу (назва містить 'test'), "
             f"а не на '{database}'. Тести очищають таблиці перед кожним запуском.",
@@ -58,23 +63,39 @@ def pytest_configure(config: pytest.Config) -> None:
     os.environ["DATABASE_URL"] = test_url
 
 
+def _asyncpg_dsn(url: URL) -> str:
+    """Перетворює SQLAlchemy-URL (``postgresql+asyncpg://...``) на DSN для ``asyncpg``.
+
+    Query-параметри (напр. ``?ssl=require`` для керованого Postgres) зберігаються.
+    """
+    return url.set(drivername="postgresql").render_as_string(hide_password=False)
+
+
 async def _create_database_if_missing(url: str) -> None:
-    """Створює тестову базу, якщо її ще немає (підключається до службової бази ``postgres``)."""
+    """Створює тестову базу, якщо її ще немає.
+
+    Спершу пробує підключитися саме до тестової бази: якщо вона вже існує,
+    службова база ``postgres`` не потрібна взагалі (на керованому Postgres
+    доступу до неї може не бути). Лише якщо бази немає
+    (``InvalidCatalogNameError``), підключається до ``postgres`` з тими самими
+    параметрами і виконує ``CREATE DATABASE``. Подвійні лапки в назві
+    екрануються, щоб назва бази не зламала SQL.
+    """
     parsed = make_url(url)
-    connection = await asyncpg.connect(
-        user=parsed.username,
-        password=parsed.password,
-        host=parsed.host,
-        port=parsed.port,
-        database="postgres",
-    )
     try:
-        exists = await connection.fetchval(
-            "SELECT 1 FROM pg_database WHERE datname = $1",
-            parsed.database,
-        )
-        if not exists:
-            await connection.execute(f'CREATE DATABASE "{parsed.database}"')
+        connection = await asyncpg.connect(_asyncpg_dsn(parsed))
+    except asyncpg.InvalidCatalogNameError:
+        pass
+    else:
+        await connection.close()
+        return
+
+    connection = await asyncpg.connect(_asyncpg_dsn(parsed.set(database="postgres")))
+    try:
+        quoted_name = parsed.database.replace('"', '""')
+        await connection.execute(f'CREATE DATABASE "{quoted_name}"')
+    except asyncpg.DuplicateDatabaseError:
+        pass
     finally:
         await connection.close()
 
@@ -105,7 +126,12 @@ async def _clean_tables(_migrated_database: None) -> AsyncGenerator[None, None]:
     from database import engine
     from models import Base
 
-    table_names = ", ".join(f'"{table.name}"' for table in Base.metadata.sorted_tables)
+    tables = Base.metadata.sorted_tables
+    if not tables:
+        yield
+        return
+
+    table_names = ", ".join(f'"{table.name}"' for table in tables)
     async with engine.begin() as connection:
         await connection.execute(text(f"TRUNCATE {table_names} RESTART IDENTITY CASCADE"))
     yield
@@ -122,7 +148,14 @@ async def _dispose_engine() -> AsyncGenerator[None, None]:
 
 @pytest.fixture
 async def client() -> AsyncGenerator[httpx.AsyncClient, None]:
-    """HTTP-клієнт, який надсилає запити напряму у FastAPI-застосунок."""
+    """HTTP-клієнт, який надсилає запити напряму у FastAPI-застосунок.
+
+    Увага: ``httpx.ASGITransport`` НЕ запускає ``lifespan`` FastAPI, тобто
+    startup/shutdown-хуки з ``main.py`` у тестах не виконуються. Це навмисно:
+    тести не підтягують дані з локального ``.env`` і не закривають пул
+    з'єднань після першого ж тесту. Якщо тесту потрібен результат
+    startup-логіки, викличте відповідну функцію в ньому напряму.
+    """
     from main import app
 
     transport = httpx.ASGITransport(app=app)
@@ -130,26 +163,8 @@ async def client() -> AsyncGenerator[httpx.AsyncClient, None]:
         yield http_client
 
 
-async def create_admin(
-    email: str = ADMIN_EMAIL,
-    password: str = ADMIN_PASSWORD,
-    *,
-    is_active: bool = True,
-) -> int:
-    """Створює адміністратора прямо в базі (з ``bcrypt``-хешем) і повертає його ``id``."""
-    from core.security import hash_password
-    from database import SessionLocal
-    from models.user import User
-
-    async with SessionLocal() as session:
-        user = User(email=email, hashed_password=hash_password(password), is_active=is_active)
-        session.add(user)
-        await session.commit()
-        return user.id
-
-
 @pytest.fixture
-def make_admin():
+def make_admin() -> MakeAdmin:
     """Фабрика для тестів, яким потрібен адмін з іншими даними (напр. неактивний).
 
     Використання: ``admin_id = await make_admin("x@example.com", "password", is_active=False)``.

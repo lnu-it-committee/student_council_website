@@ -30,6 +30,7 @@ async def test_delete_news_without_token_returns_401(
 ) -> None:
     """``DELETE /news/{id}`` без токена → ``401``, новина лишається в базі."""
     created = await client.post("/news", json=NEWS, headers=auth_headers)
+    assert created.status_code == 201, created.text
     news_id = created.json()["id"]
 
     response = await client.delete(f"/news/{news_id}")
@@ -94,6 +95,7 @@ async def test_delete_news_with_token(
 ) -> None:
     """З валідним токеном новина видаляється (``204``) і більше не знаходиться (``404``)."""
     created = await client.post("/news", json=NEWS, headers=auth_headers)
+    assert created.status_code == 201, created.text
     news_id = created.json()["id"]
 
     response = await client.delete(f"/news/{news_id}", headers=auth_headers)

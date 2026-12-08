@@ -88,6 +88,10 @@ Alembic бере адресу бази зі змінної `DATABASE_URL` (фа�
 ### CI
 У GitHub Actions (`.github/workflows/lint.yml`) тести запускаються на кожен PR із тестовим сервісом PostgreSQL. Якщо хоч один тест падає — перевірка бекенду стає червоною.
 
+Після тестів CI виконує `alembic check`: якщо модель змінили, а міграцію не створили, перевірка теж впаде. Версія Ruff зафіксована в `requirements-dev.txt`, щоб нове оновлення Ruff не ламало CI несподівано.
+
 ### Як додати тест
 - Новий файл `tests/test_<що>.py`, функції `async def test_...(client, ...)`.
 - Готові фікстури з `tests/conftest.py`: `client` (HTTP-клієнт до застосунку), `admin` (адмін у базі), `auth_headers` (заголовок з JWT-токеном), `make_admin` (адмін з іншими даними, напр. неактивний).
+- Константи й допоміжні функції (`ADMIN_EMAIL`, `ADMIN_PASSWORD`, `create_admin`, `set_admin_active`, `delete_admin`) імпортуйте з `tests.helpers`, а не з `conftest.py`.
+- `client` не запускає `lifespan` застосунку, тобто startup-логіка з `main.py` у тестах не виконується.
