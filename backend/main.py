@@ -10,6 +10,7 @@ from database import close_db, engine
 from routers.auth import router as auth_router
 from routers.documents import router as documents_router
 from routers.feedback import router as feedback_router
+from routers.members import router as members_router
 from routers.news import router as news_router
 
 
@@ -35,6 +36,8 @@ app.include_router(news_router)
 app.include_router(documents_router)
 
 app.include_router(feedback_router)
+
+app.include_router(members_router)
 
 
 @app.get("/health")
