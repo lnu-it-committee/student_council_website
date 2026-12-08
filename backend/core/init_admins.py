@@ -26,7 +26,7 @@ from pydantic import ValidationError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from config import Settings, settings
-from crud.user import DuplicateEmailError, create_user, get_user_by_email
+from crud.user import DuplicateEmailError, create_user
 from database import SessionLocal
 from schemas.user import AdminCreate
 
@@ -93,12 +93,18 @@ async def ensure_base_admins(db: AsyncSession, config: Settings = settings) -> l
         - якщо email або пароль некоректні (ті самі правила, що й у
           ``POST /admins``: формат email, пароль від 8 символів) — пропускає
           з попередженням, щоб не створити акаунт зі слабким паролем;
-        - якщо адміністратор з таким email уже є — нічого не робить;
+        - якщо той самий email у ``.env`` вказано для кількох базових акаунтів —
+          створює лише перший, а для решти пише попередження (найімовірніше,
+          це помилка копіювання в ``.env``);
+        - якщо адміністратор з таким email уже є в базі — нічого не робить
+          (``create_user`` сам перевіряє наявність email і підіймає
+          ``DuplicateEmailError``, тож окремий запит перед ним не потрібен);
         - інакше створює активного адміністратора з посадою та роллю.
 
     Повторний виклик безпечний: вдруге нічого не створиться.
     """
     created: list[str] = []
+    seen_emails: dict[str, str] = {}
     for admin in BASE_ADMINS:
         email = getattr(config, admin.email_setting)
         password = getattr(config, admin.password_setting)
@@ -126,8 +132,15 @@ async def ensure_base_admins(db: AsyncSession, config: Settings = settings) -> l
             )
             continue
 
-        if await get_user_by_email(db, data.email) is not None:
+        if data.email in seen_emails:
+            logger.warning(
+                "Базовий акаунт «%s» не створено: email %s уже вказано для «%s» у .env",
+                admin.full_name,
+                data.email,
+                seen_emails[data.email],
+            )
             continue
+        seen_emails[data.email] = admin.full_name
 
         try:
             await create_user(

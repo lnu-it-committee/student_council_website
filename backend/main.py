@@ -2,11 +2,14 @@ from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import text
 
 from config import settings
+from core.errors import validation_exception_handler
 from core.init_admins import init_base_admins
+from core.logging_setup import setup_logging
 from database import close_db, engine
 from routers.admins import router as admins_router
 from routers.auth import router as auth_router
@@ -14,6 +17,8 @@ from routers.documents import router as documents_router
 from routers.feedback import router as feedback_router
 from routers.members import router as members_router
 from routers.news import router as news_router
+
+setup_logging()
 
 
 @asynccontextmanager
@@ -31,6 +36,7 @@ async def lifespan(_app: FastAPI) -> AsyncGenerator[None, None]:
 
 
 app = FastAPI(title="StudRada Site", lifespan=lifespan)
+app.add_exception_handler(RequestValidationError, validation_exception_handler)
 
 app.add_middleware(
     CORSMiddleware,

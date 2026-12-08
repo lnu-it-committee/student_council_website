@@ -222,6 +222,7 @@ function AdminsTab({ items, reload, fail }: TabProps & { items: AdminItem[] }) {
             <input
               type="password"
               required
+              minLength={8}
               autoComplete="new-password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}

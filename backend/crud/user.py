@@ -12,9 +12,28 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from core.security import hash_password
 from models.user import User
 
+UNIQUE_VIOLATION_PGCODE = "23505"
+USERS_EMAIL_INDEX = "ix_users_email"
+
 
 class DuplicateEmailError(Exception):
     """Виняток, коли адміністратор із таким email уже існує."""
+
+
+def is_duplicate_email_error(exc: IntegrityError) -> bool:
+    """Чи спричинена ``IntegrityError`` саме повтором email у таблиці ``users``.
+
+    ``IntegrityError`` може виникнути й з інших причин (інший constraint,
+    збій sequence для ``id`` тощо) — тоді відповідати ``409`` «email уже
+    існує» було б оманливо. Тому перевіряємо обидві ознаки від PostgreSQL:
+        - код помилки ``23505`` (``unique_violation``);
+        - назву порушеного індексу ``ix_users_email``. ``asyncpg`` кладе
+          її в ``constraint_name`` вихідного винятку (``exc.orig.__cause__``).
+    """
+    if getattr(exc.orig, "pgcode", None) != UNIQUE_VIOLATION_PGCODE:
+        return False
+    cause = getattr(exc.orig, "__cause__", None)
+    return getattr(cause, "constraint_name", None) == USERS_EMAIL_INDEX
 
 
 async def get_users(db: AsyncSession) -> list[User]:
@@ -48,10 +67,11 @@ async def create_user(
     """Створює активного адміністратора з ``bcrypt``-хешем пароля.
 
     Email зберігається обрізаним і в нижньому регістрі. Якщо такий email
-    уже є, підіймає ``DuplicateEmailError``. Помилка унікальності з бази
-    (``IntegrityError``) теж перетворюється на ``DuplicateEmailError`` — це
-    покриває випадок, коли два запити одночасно створюють той самий email
-    і обидва пройшли попередню перевірку.
+    уже є, підіймає ``DuplicateEmailError``. Порушення унікального індексу
+    email у базі теж перетворюється на ``DuplicateEmailError`` — це покриває
+    випадок, коли два запити одночасно створюють той самий email і обидва
+    пройшли попередню перевірку. Будь-яка інша ``IntegrityError`` (див.
+    ``is_duplicate_email_error``) прокидається далі без змін.
     """
     normalized_email = email.strip().lower()
     if await get_user_by_email(db, normalized_email) is not None:
@@ -69,7 +89,9 @@ async def create_user(
         await db.commit()
     except IntegrityError as exc:
         await db.rollback()
-        raise DuplicateEmailError("Адміністратор з таким email уже існує") from exc
+        if is_duplicate_email_error(exc):
+            raise DuplicateEmailError("Адміністратор з таким email уже існує") from exc
+        raise
     await db.refresh(user)
     return user
 
