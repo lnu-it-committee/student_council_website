@@ -4,6 +4,7 @@
 ```text
 backend/
 ├── main.py              # FastAPI-застосунок, middleware, ендпоінти
+├── tests/               # Інтеграційні тести (pytest)
 ├── config.py            # Налаштування зі змінних оточення (.env)
 ├── database.py          # Async engine, сесії, Base для моделей
 ├── core/                # Безпека, хешування паролів і JWT
@@ -19,7 +20,6 @@ backend/
 ├── schemas/             # Pydantic-схеми запитів і відповідей
 │   ├── news.py          # NewsCreate, NewsResponse
 │   └── user.py          # LoginRequest, TokenResponse, UserResponse
-├── tests/               # Інтеграційні тести (pytest)
 ├── alembic.ini          # Конфіг Alembic
 └── alembic/
     ├── env.py           # Підключення Alembic до БД і моделей
