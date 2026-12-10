@@ -49,7 +49,7 @@ export default function HeroSection({ imageSrc }: HeroSectionProps) {
             <Link href="/structure" className="btn f">
               Структура
             </Link>
-            <Link href="#" className="btn o">
+            <Link href="/documents" className="btn o">
               Документи
             </Link>
           </div>

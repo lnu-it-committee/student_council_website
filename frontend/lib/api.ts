@@ -1,5 +1,12 @@
 import { cache } from 'react';
-import { API_URL, authFetch } from './auth';
+import { authFetch } from './auth';
+import {
+  API_URL,
+  USE_MOCK_FALLBACK,
+  extractApiList,
+  getApiBaseUrl,
+  toSafeHttpUrl,
+} from './http';
 
 export { API_URL };
 
@@ -35,9 +42,6 @@ export const SOURCE_LABELS: Record<NewsSource, string> = {
   website: 'Сайт ФПМІ',
   manual: 'Студрада',
 };
-
-const USE_MOCK_FALLBACK =
-  process.env.NODE_ENV === 'development' || process.env.NEXT_PUBLIC_USE_MOCKS === 'true';
 
 export const MOCK_NEWS: NewsItem[] = [
   {
@@ -86,24 +90,8 @@ export const MOCK_NEWS: NewsItem[] = [
   },
 ];
 
-function getApiBaseUrl(): string {
-  return typeof window === 'undefined' ? (process.env.INTERNAL_API_URL ?? API_URL) : API_URL;
-}
-
 function isNewsSource(value: unknown): value is NewsSource {
   return value === 'manual' || value === 'telegram' || value === 'website';
-}
-
-function toSafeHttpUrl(value: unknown): string | null {
-  if (typeof value !== 'string') return null;
-  const trimmed = value.trim();
-  if (!trimmed) return null;
-  try {
-    const parsed = new URL(trimmed);
-    return parsed.protocol === 'http:' || parsed.protocol === 'https:' ? parsed.toString() : null;
-  } catch {
-    return null;
-  }
 }
 
 function normalizeNewsItem(raw: Record<string, unknown>): NewsItem {
@@ -160,15 +148,7 @@ export async function getNews(limit?: number): Promise<NewsItem[]> {
     }
 
     const data: unknown = await res.json();
-    const list = Array.isArray(data)
-      ? data
-      : data && typeof data === 'object' && Array.isArray((data as { items?: unknown }).items)
-        ? (data as { items: unknown[] }).items
-        : [];
-
-    const normalized = list
-      .filter((item): item is Record<string, unknown> => Boolean(item && typeof item === 'object'))
-      .map(normalizeNewsItem);
+    const normalized = extractApiList(data).map(normalizeNewsItem);
 
     return typeof limit === 'number' ? normalized.slice(0, limit) : normalized;
   } catch {

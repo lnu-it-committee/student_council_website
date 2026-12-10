@@ -1,4 +1,9 @@
-import { API_URL } from './auth';
+import {
+  USE_MOCK_FALLBACK,
+  extractApiList,
+  getApiBaseUrl,
+  toSafeHttpUrl,
+} from './http';
 
 export interface MemberItem {
   id: number | string;
@@ -56,9 +61,6 @@ export const COMMITTEES: readonly CommitteeInfo[] = [
     defaultHead: 'Голова наукового комітету',
   },
 ] as const;
-
-const USE_MOCK_FALLBACK =
-  process.env.NODE_ENV === 'development' || process.env.NEXT_PUBLIC_USE_MOCKS === 'true';
 
 export const MOCK_MEMBERS: MemberItem[] = [
   {
@@ -129,22 +131,6 @@ export const MOCK_MEMBERS: MemberItem[] = [
   },
 ];
 
-function getApiBaseUrl(): string {
-  return typeof window === 'undefined' ? (process.env.INTERNAL_API_URL ?? API_URL) : API_URL;
-}
-
-function toSafeHttpUrl(value: unknown): string | null {
-  if (typeof value !== 'string') return null;
-  const trimmed = value.trim();
-  if (!trimmed) return null;
-  try {
-    const parsed = new URL(trimmed);
-    return parsed.protocol === 'http:' || parsed.protocol === 'https:' ? parsed.toString() : null;
-  } catch {
-    return null;
-  }
-}
-
 function normalizeMember(raw: Record<string, unknown>): MemberItem | null {
   const id = typeof raw.id === 'number' || typeof raw.id === 'string' ? raw.id : null;
   const name = typeof raw.name === 'string' ? raw.name.trim() : '';
@@ -178,14 +164,7 @@ export async function getMembers(): Promise<MemberItem[]> {
     }
 
     const data: unknown = await res.json();
-    const list = Array.isArray(data)
-      ? data
-      : data && typeof data === 'object' && Array.isArray((data as { items?: unknown }).items)
-        ? (data as { items: unknown[] }).items
-        : [];
-
-    return list
-      .filter((item): item is Record<string, unknown> => Boolean(item && typeof item === 'object'))
+    return extractApiList(data)
       .map(normalizeMember)
       .filter((item): item is MemberItem => item !== null)
       .sort((a, b) => a.display_order - b.display_order);
