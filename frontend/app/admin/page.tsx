@@ -3,14 +3,15 @@
 import { useCallback, useEffect, useState, useSyncExternalStore, type FormEvent, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import { ApiError, authFetch, clearToken, getToken } from '@/lib/auth';
+import {
+  createNews,
+  formatNewsDate,
+  SOURCE_LABELS,
+  syncNews,
+  type NewsItem,
+} from '@/lib/api';
 
 type Id = number | string;
-
-type NewsItem = {
-  id: Id;
-  title: string;
-  content?: string;
-};
 
 type AdminItem = {
   id: Id;
@@ -64,19 +65,28 @@ function Field({ label, children }: { label: string; children: ReactNode }) {
 function NewsTab({ items, reload, fail }: TabProps & { items: NewsItem[] }) {
   const [title, setTitle] = useState('');
   const [content, setContent] = useState('');
+  const [imageUrl, setImageUrl] = useState('');
+  const [eventDate, setEventDate] = useState('');
   const [busy, setBusy] = useState(false);
+  const [syncing, setSyncing] = useState(false);
+  const [syncMessage, setSyncMessage] = useState('');
   const [deleting, setDeleting] = useState<Id | null>(null);
 
   async function create(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setBusy(true);
+    setSyncMessage('');
     try {
-      await authFetch('/news', {
-        method: 'POST',
-        body: JSON.stringify({ title: title.trim(), content: content.trim() }),
+      await createNews({
+        title: title.trim(),
+        content: content.trim(),
+        image_url: imageUrl.trim() || null,
+        event_date: eventDate ? new Date(eventDate).toISOString() : null,
       });
       setTitle('');
       setContent('');
+      setImageUrl('');
+      setEventDate('');
       await reload();
     } catch (err) {
       fail(err);
@@ -85,9 +95,30 @@ function NewsTab({ items, reload, fail }: TabProps & { items: NewsItem[] }) {
     }
   }
 
+  async function sync() {
+    setSyncing(true);
+    setSyncMessage('');
+    try {
+      const result = await syncNews();
+      const count = result?.synced ?? result?.added ?? result?.created;
+      setSyncMessage(
+        result?.message ??
+          (typeof count === 'number'
+            ? `Синхронізацію завершено (оновлено: ${count}).`
+            : 'Синхронізацію новин успішно виконано.'),
+      );
+      await reload();
+    } catch (err) {
+      fail(err);
+    } finally {
+      setSyncing(false);
+    }
+  }
+
   async function remove(item: NewsItem) {
     if (!window.confirm(`Видалити новину «${item.title}»?`)) return;
     setDeleting(item.id);
+    setSyncMessage('');
     try {
       await authFetch(`/news/${item.id}`, { method: 'DELETE' });
       await reload();
@@ -111,6 +142,23 @@ function NewsTab({ items, reload, fail }: TabProps & { items: NewsItem[] }) {
               className={INPUT}
             />
           </Field>
+          <Field label="Посилання на фото (необовʼязково)">
+            <input
+              type="url"
+              placeholder="https://example.com/photo.jpg"
+              value={imageUrl}
+              onChange={(e) => setImageUrl(e.target.value)}
+              className={INPUT}
+            />
+          </Field>
+          <Field label="Дата події (необовʼязково)">
+            <input
+              type="datetime-local"
+              value={eventDate}
+              onChange={(e) => setEventDate(e.target.value)}
+              className={INPUT}
+            />
+          </Field>
           <Field label="Текст">
             <textarea
               required
@@ -127,36 +175,74 @@ function NewsTab({ items, reload, fail }: TabProps & { items: NewsItem[] }) {
       </Paper>
 
       <div>
-        <h2 className="mb-4 font-[family-name:var(--font-bona)] text-2xl font-bold">
-          Опубліковані новини
-        </h2>
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+          <h2 className="font-[family-name:var(--font-bona)] text-2xl font-bold">
+            Опубліковані новини
+          </h2>
+          <button
+            type="button"
+            disabled={syncing}
+            onClick={sync}
+            className="border-2 border-[#F0E7D5] px-4 py-2 text-sm font-bold text-[#F0E7D5] transition-colors hover:bg-[#F0E7D5] hover:text-[#212842] disabled:opacity-60"
+          >
+            {syncing ? 'Синхронізуємо…' : 'Синхронізувати новини'}
+          </button>
+        </div>
+
+        {syncMessage && (
+          <p
+            role="status"
+            className="mb-4 border-2 border-dashed border-[#F0E7D5] px-4 py-2.5 text-sm font-bold"
+          >
+            ✓ {syncMessage}
+          </p>
+        )}
+
         {items.length === 0 ? (
           <p className="opacity-80">Новин поки немає.</p>
         ) : (
           <ul className="space-y-3">
-            {items.map((item) => (
-              <li
-                key={item.id}
-                className="flex items-start justify-between gap-4 bg-[#F0E7D5] p-4 text-[#212842]"
-              >
-                <div className="min-w-0">
-                  <p className="break-words font-[family-name:var(--font-bona)] text-lg font-bold">
-                    {item.title}
-                  </p>
-                  {item.content && (
-                    <p className="mt-1 line-clamp-2 break-words text-sm">{item.content}</p>
-                  )}
-                </div>
-                <button
-                  type="button"
-                  disabled={deleting === item.id}
-                  onClick={() => remove(item)}
-                  className={DELETE}
+            {items.map((item) => {
+              const eventDateText = formatNewsDate(item.event_date, true);
+              const sourceLabel = item.source ? SOURCE_LABELS[item.source] : null;
+
+              return (
+                <li
+                  key={item.id}
+                  className="flex items-start justify-between gap-4 bg-[#F0E7D5] p-4 text-[#212842]"
                 >
-                  Видалити
-                </button>
-              </li>
-            ))}
+                  <div className="min-w-0">
+                    <div className="mb-1 flex flex-wrap items-center gap-2 text-xs font-bold">
+                      {sourceLabel && (
+                        <span className="border border-[#212842] px-1.5 py-0.5 uppercase">
+                          {sourceLabel}
+                        </span>
+                      )}
+                      {eventDateText && (
+                        <span className="bg-[#212842] px-1.5 py-0.5 text-[#F0E7D5]">
+                          {eventDateText}
+                        </span>
+                      )}
+                      {item.image_url && <span className="opacity-75">📷 Фото</span>}
+                    </div>
+                    <p className="break-words font-[family-name:var(--font-bona)] text-lg font-bold">
+                      {item.title}
+                    </p>
+                    {item.content && (
+                      <p className="mt-1 line-clamp-2 break-words text-sm">{item.content}</p>
+                    )}
+                  </div>
+                  <button
+                    type="button"
+                    disabled={deleting === item.id}
+                    onClick={() => remove(item)}
+                    className={DELETE}
+                  >
+                    Видалити
+                  </button>
+                </li>
+              );
+            })}
           </ul>
         )}
       </div>
