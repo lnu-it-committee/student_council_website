@@ -46,7 +46,7 @@ export default function HeroSection({ imageSrc }: HeroSectionProps) {
             факультету прикладної математики та інформатики — опора для кожного прикладника.
           </p>
           <div className="btns">
-            <Link href="#" className="btn f">
+            <Link href="/structure" className="btn f">
               Структура
             </Link>
             <Link href="#" className="btn o">
