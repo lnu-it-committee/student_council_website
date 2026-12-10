@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { NewsImage } from '@/app/components/NewsCard';
+import NewsImage from '@/app/components/NewsImage';
 import { formatNewsDate, getNewsById, SOURCE_LABELS } from '@/lib/api';
 
 export const dynamic = 'force-dynamic';
@@ -20,7 +20,7 @@ export async function generateMetadata({ params }: NewsDetailPageProps): Promise
 
   return {
     title: item.title,
-    description: item.content.slice(0, 160),
+    description: item.content.replace(/\s+/g, ' ').trim().slice(0, 160),
   };
 }
 

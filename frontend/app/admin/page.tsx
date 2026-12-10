@@ -118,6 +118,7 @@ function NewsTab({ items, reload, fail }: TabProps & { items: NewsItem[] }) {
   async function remove(item: NewsItem) {
     if (!window.confirm(`Видалити новину «${item.title}»?`)) return;
     setDeleting(item.id);
+    setSyncMessage('');
     try {
       await authFetch(`/news/${item.id}`, { method: 'DELETE' });
       await reload();

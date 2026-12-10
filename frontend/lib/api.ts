@@ -1,6 +1,7 @@
-import { authFetch } from './auth';
+import { cache } from 'react';
+import { API_URL, authFetch } from './auth';
 
-export const API_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:8000';
+export { API_URL };
 
 export type NewsSource = 'manual' | 'telegram' | 'website';
 
@@ -34,6 +35,9 @@ export const SOURCE_LABELS: Record<NewsSource, string> = {
   website: 'Сайт ФПМІ',
   manual: 'Студрада',
 };
+
+const USE_MOCK_FALLBACK =
+  process.env.NODE_ENV === 'development' || process.env.NEXT_PUBLIC_USE_MOCKS === 'true';
 
 export const MOCK_NEWS: NewsItem[] = [
   {
@@ -82,8 +86,24 @@ export const MOCK_NEWS: NewsItem[] = [
   },
 ];
 
+function getApiBaseUrl(): string {
+  return typeof window === 'undefined' ? (process.env.INTERNAL_API_URL ?? API_URL) : API_URL;
+}
+
 function isNewsSource(value: unknown): value is NewsSource {
   return value === 'manual' || value === 'telegram' || value === 'website';
+}
+
+function toSafeHttpUrl(value: unknown): string | null {
+  if (typeof value !== 'string') return null;
+  const trimmed = value.trim();
+  if (!trimmed) return null;
+  try {
+    const parsed = new URL(trimmed);
+    return parsed.protocol === 'http:' || parsed.protocol === 'https:' ? parsed.toString() : null;
+  } catch {
+    return null;
+  }
 }
 
 function normalizeNewsItem(raw: Record<string, unknown>): NewsItem {
@@ -92,15 +112,14 @@ function normalizeNewsItem(raw: Record<string, unknown>): NewsItem {
     id,
     title: typeof raw.title === 'string' ? raw.title : '',
     content: typeof raw.content === 'string' ? raw.content : '',
-    image_url: typeof raw.image_url === 'string' && raw.image_url.trim() ? raw.image_url.trim() : null,
+    image_url: toSafeHttpUrl(raw.image_url),
     event_date: typeof raw.event_date === 'string' && raw.event_date.trim() ? raw.event_date : null,
     published_at:
       typeof raw.published_at === 'string' && raw.published_at.trim()
         ? raw.published_at
         : new Date().toISOString(),
     source: isNewsSource(raw.source) ? raw.source : 'manual',
-    source_url:
-      typeof raw.source_url === 'string' && raw.source_url.trim() ? raw.source_url.trim() : null,
+    source_url: toSafeHttpUrl(raw.source_url),
   };
 }
 
@@ -113,6 +132,7 @@ export function formatNewsDate(
   if (Number.isNaN(parsed.getTime())) return null;
 
   return new Intl.DateTimeFormat('uk-UA', {
+    timeZone: 'Europe/Kyiv',
     day: 'numeric',
     month: 'long',
     year: 'numeric',
@@ -120,18 +140,23 @@ export function formatNewsDate(
   }).format(parsed);
 }
 
+function getMockFallback(limit?: number): NewsItem[] {
+  if (!USE_MOCK_FALLBACK) return [];
+  return typeof limit === 'number' ? MOCK_NEWS.slice(0, limit) : MOCK_NEWS;
+}
+
 /**
- * Fetches all news and events from the backend API.
- * Falls back to typed mock data when the backend is unavailable or the endpoint is not ready yet.
+ * Fetches news and events from the backend API.
+ * In development, falls back to typed mock data when the backend is unavailable.
+ * In production, returns an empty list on API failures so students never see fake events.
  */
-export async function getNews(): Promise<NewsItem[]> {
+export async function getNews(limit?: number): Promise<NewsItem[]> {
+  const query = typeof limit === 'number' ? `?limit=${encodeURIComponent(String(limit))}` : '';
+
   try {
-    const res = await fetch(`${API_URL}/news`, { cache: 'no-store' });
+    const res = await fetch(`${getApiBaseUrl()}/news${query}`, { cache: 'no-store' });
     if (!res.ok) {
-      if (res.status === 404 || res.status >= 500) {
-        return MOCK_NEWS;
-      }
-      throw new Error(`Failed to fetch news (${res.status})`);
+      return getMockFallback(limit);
     }
 
     const data: unknown = await res.json();
@@ -141,32 +166,30 @@ export async function getNews(): Promise<NewsItem[]> {
         ? (data as { items: unknown[] }).items
         : [];
 
-    return list
+    const normalized = list
       .filter((item): item is Record<string, unknown> => Boolean(item && typeof item === 'object'))
       .map(normalizeNewsItem);
+
+    return typeof limit === 'number' ? normalized.slice(0, limit) : normalized;
   } catch {
-    return MOCK_NEWS;
+    return getMockFallback(limit);
   }
 }
 
 /**
  * Fetches a single news/event record by ID from the backend API.
- * Falls back to matching mock data only when the backend is unreachable or the ID is a mock item.
+ * Memoized per request via React `cache()` so `generateMetadata` and the page component share one fetch.
  */
-export async function getNewsById(id: string | number): Promise<NewsItem | null> {
+export const getNewsById = cache(async (id: string | number): Promise<NewsItem | null> => {
   const stringId = String(id);
 
   try {
-    const res = await fetch(`${API_URL}/news/${encodeURIComponent(stringId)}`, {
+    const res = await fetch(`${getApiBaseUrl()}/news/${encodeURIComponent(stringId)}`, {
       cache: 'no-store',
     });
 
-    if (res.status === 404) {
-      return MOCK_NEWS.find((item) => String(item.id) === stringId) ?? null;
-    }
-
     if (!res.ok) {
-      if (res.status >= 500) {
+      if (USE_MOCK_FALLBACK && (res.status === 404 || res.status >= 500)) {
         return MOCK_NEWS.find((item) => String(item.id) === stringId) ?? null;
       }
       return null;
@@ -176,9 +199,11 @@ export async function getNewsById(id: string | number): Promise<NewsItem | null>
     if (!data || typeof data !== 'object') return null;
     return normalizeNewsItem(data as Record<string, unknown>);
   } catch {
-    return MOCK_NEWS.find((item) => String(item.id) === stringId) ?? null;
+    return USE_MOCK_FALLBACK
+      ? (MOCK_NEWS.find((item) => String(item.id) === stringId) ?? null)
+      : null;
   }
-}
+});
 
 export function createNews(payload: CreateNewsPayload): Promise<NewsItem> {
   return authFetch<NewsItem>('/news', {

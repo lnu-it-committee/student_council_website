@@ -7,12 +7,13 @@ import { getNews } from '@/lib/api';
 export const dynamic = 'force-dynamic';
 
 export default async function HomePage() {
-  const news = await getNews();
-  const latestNews = news.slice(0, 3);
+  const latestNews = await getNews(3);
 
   return (
     <>
       <HeroSection />
+
+      <AboutSection />
 
       <section
         id="events"
@@ -59,8 +60,6 @@ export default async function HomePage() {
           )}
         </div>
       </section>
-
-      <AboutSection />
     </>
   );
 }
