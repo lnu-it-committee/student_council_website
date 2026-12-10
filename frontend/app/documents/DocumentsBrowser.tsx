@@ -1,10 +1,9 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import DocumentRow from '@/app/components/DocumentRow';
 import {
   DOCUMENT_CATEGORIES,
-  fetchDocumentsFromApi,
   type DocumentCategory,
   type DocumentItem,
 } from '@/lib/documents';
@@ -18,45 +17,32 @@ type DocumentsBrowserProps = {
 };
 
 export default function DocumentsBrowser({ initialDocuments }: DocumentsBrowserProps) {
-  const [documents, setDocuments] = useState<DocumentItem[]>(initialDocuments);
   const [activeCategory, setActiveCategory] = useState<CategoryFilter>('Усі');
   const [searchQuery, setSearchQuery] = useState('');
 
-  useEffect(() => {
-    let active = true;
-    fetchDocumentsFromApi().then((apiDocs) => {
-      if (active && apiDocs !== null) {
-        setDocuments(apiDocs);
-      }
-    });
-    return () => {
-      active = false;
-    };
-  }, []);
-
   const categoryCounts = useMemo(() => {
     const counts: Record<CategoryFilter, number> = {
-      Усі: documents.length,
+      Усі: initialDocuments.length,
       Положення: 0,
       Протоколи: 0,
       Звіти: 0,
       Кошториси: 0,
     };
-    for (const doc of documents) {
+    for (const doc of initialDocuments) {
       counts[doc.category] += 1;
     }
     return counts;
-  }, [documents]);
+  }, [initialDocuments]);
 
   const filteredDocuments = useMemo(() => {
     const normalizedQuery = searchQuery.trim().toLowerCase();
-    return documents.filter((doc) => {
+    return initialDocuments.filter((doc) => {
       const matchesCategory = activeCategory === 'Усі' || doc.category === activeCategory;
       const matchesSearch =
         normalizedQuery.length === 0 || doc.title.toLowerCase().includes(normalizedQuery);
       return matchesCategory && matchesSearch;
     });
-  }, [documents, activeCategory, searchQuery]);
+  }, [initialDocuments, activeCategory, searchQuery]);
 
   const hasActiveFilters = activeCategory !== 'Усі' || searchQuery.trim().length > 0;
 
@@ -107,7 +93,7 @@ export default function DocumentsBrowser({ initialDocuments }: DocumentsBrowserP
         </div>
       </div>
 
-      {documents.length === 0 ? (
+      {initialDocuments.length === 0 ? (
         <div className="border-2 border-dashed border-[#F0E7D5]/40 p-12 text-center">
           <p className="font-[family-name:var(--font-bona)] text-2xl font-bold">
             Документів поки немає

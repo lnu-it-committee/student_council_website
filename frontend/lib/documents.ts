@@ -1,4 +1,12 @@
-export const API_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:8000';
+import {
+  API_URL,
+  USE_MOCK_FALLBACK,
+  extractApiList,
+  getApiBaseUrl,
+  toSafeHttpUrl,
+} from './http';
+
+export { API_URL };
 
 export const DOCUMENT_CATEGORIES = ['Положення', 'Протоколи', 'Звіти', 'Кошториси'] as const;
 
@@ -64,7 +72,7 @@ function isDocumentCategory(value: unknown): value is DocumentCategory {
 function normalizeDocumentItem(raw: Record<string, unknown>): DocumentItem | null {
   const id = typeof raw.id === 'number' || typeof raw.id === 'string' ? raw.id : null;
   const title = typeof raw.title === 'string' ? raw.title.trim() : '';
-  const fileUrl = typeof raw.file_url === 'string' ? raw.file_url.trim() : '';
+  const fileUrl = toSafeHttpUrl(raw.file_url);
   if (id === null || !title || !fileUrl) return null;
 
   return {
@@ -85,49 +93,36 @@ export function formatDocumentDate(value: string | null | undefined): string | n
   if (Number.isNaN(parsed.getTime())) return null;
 
   return new Intl.DateTimeFormat('uk-UA', {
+    timeZone: 'Europe/Kyiv',
     day: 'numeric',
     month: 'long',
     year: 'numeric',
   }).format(parsed);
 }
 
-/**
- * Queries `GET /documents` (optionally filtered by category).
- * Returns `null` when the backend is unreachable or the endpoint is unavailable.
- */
-export async function fetchDocumentsFromApi(
-  category?: DocumentCategory,
-): Promise<DocumentItem[] | null> {
-  try {
-    const query = category ? `?category=${encodeURIComponent(category)}` : '';
-    const res = await fetch(`${API_URL}/documents${query}`, { cache: 'no-store' });
-    if (!res.ok) {
-      return null;
-    }
-
-    const data: unknown = await res.json();
-    const list = Array.isArray(data)
-      ? data
-      : data && typeof data === 'object' && Array.isArray((data as { items?: unknown }).items)
-        ? (data as { items: unknown[] }).items
-        : [];
-
-    return list
-      .filter((item): item is Record<string, unknown> => Boolean(item && typeof item === 'object'))
-      .map(normalizeDocumentItem)
-      .filter((item): item is DocumentItem => item !== null);
-  } catch {
-    return null;
-  }
+function getMockFallback(category?: DocumentCategory): DocumentItem[] {
+  if (!USE_MOCK_FALLBACK) return [];
+  return category ? MOCK_DOCUMENTS.filter((doc) => doc.category === category) : MOCK_DOCUMENTS;
 }
 
 /**
- * Fetches documents from the backend API, falling back to typed mock data until the API is ready.
+ * Fetches documents from `GET /documents` (optionally filtered by category).
+ * In development, falls back to typed mock data when the backend is unavailable.
+ * In production, returns an empty list on API failures.
  */
 export async function getDocuments(category?: DocumentCategory): Promise<DocumentItem[]> {
-  const apiDocs = await fetchDocumentsFromApi(category);
-  if (apiDocs !== null) {
-    return apiDocs;
+  try {
+    const query = category ? `?category=${encodeURIComponent(category)}` : '';
+    const res = await fetch(`${getApiBaseUrl()}/documents${query}`, { cache: 'no-store' });
+    if (!res.ok) {
+      return getMockFallback(category);
+    }
+
+    const data: unknown = await res.json();
+    return extractApiList(data)
+      .map(normalizeDocumentItem)
+      .filter((item): item is DocumentItem => item !== null);
+  } catch {
+    return getMockFallback(category);
   }
-  return category ? MOCK_DOCUMENTS.filter((doc) => doc.category === category) : MOCK_DOCUMENTS;
 }

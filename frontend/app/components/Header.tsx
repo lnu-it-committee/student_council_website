@@ -6,7 +6,7 @@ import { useEffect } from 'react';
 const NAV_LINKS = [
   { href: '/', label: 'Головна' },
   { href: '/#about', label: 'Про нас' },
-  { href: '/#structure', label: 'Структура' },
+  { href: '/structure', label: 'Структура' },
   { href: '/#events', label: 'Події' },
   { href: '/#store', label: 'Амістор' },
   { href: '/#faq', label: 'Питання' },
