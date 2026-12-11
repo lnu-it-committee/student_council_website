@@ -8,10 +8,13 @@ import hashlib
 import re
 
 from sqlalchemy import and_, func, or_, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from models.news import News, NewsSource
 from schemas.news import NewsCreate
+
+UNIQUE_VIOLATION_PGCODE = "23505"
 
 _NON_WORD_RE = re.compile(r"[^\w\s]", flags=re.UNICODE)
 _WHITESPACE_RE = re.compile(r"\s+")
@@ -108,7 +111,13 @@ async def create_news(db: AsyncSession, data: NewsCreate) -> News:
         content_hash=content_hash,
     )
     db.add(news)
-    await db.commit()
+    try:
+        await db.commit()
+    except IntegrityError as exc:
+        await db.rollback()
+        if getattr(exc.orig, "pgcode", None) == UNIQUE_VIOLATION_PGCODE:
+            raise DuplicateNewsError("Новина з таким заголовком і текстом уже існує") from exc
+        raise
     await db.refresh(news)
     return news
 

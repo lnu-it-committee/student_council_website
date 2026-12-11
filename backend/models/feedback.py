@@ -39,6 +39,7 @@ class Feedback(Base):
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         server_default=func.now(),
+        index=True,
     )
     is_resolved: Mapped[bool] = mapped_column(
         Boolean,

@@ -1,15 +1,4 @@
-"""Роутер керування адміністраторами (``/admins``).
-
-Публічної реєстрації на сайті немає: нових адміністраторів (напр. голову
-пресцентру) додають уже наявні адміни через адмін-панель. Тому всі
-ендпоінти тут закриті JWT-авторизацією (``get_current_user``) — без
-валідного токена відповідь ``401``.
-"""
-
-from typing import Annotated
-
-from fastapi import APIRouter, Depends, HTTPException, status
-from sqlalchemy.ext.asyncio import AsyncSession
+from fastapi import APIRouter, HTTPException, status
 
 from crud.user import (
     DuplicateEmailError,
@@ -18,15 +7,17 @@ from crud.user import (
     get_user_by_id,
     get_users,
 )
-from database import get_db
 from models.user import User
-from routers.auth import get_current_user
+from routers.dependencies import (
+    CurrentUser,
+    DbSession,
+    LimitQuery,
+    PositiveInt32Path,
+    SkipQuery,
+)
 from schemas.user import AdminCreate, UserResponse
 
 router = APIRouter(prefix="/admins", tags=["admins"])
-
-DbSession = Annotated[AsyncSession, Depends(get_db)]
-CurrentUser = Annotated[User, Depends(get_current_user)]
 
 
 @router.get(
@@ -34,10 +25,13 @@ CurrentUser = Annotated[User, Depends(get_current_user)]
     response_model=list[UserResponse],
     responses={401: {"description": "Необхідна авторизація"}},
 )
-async def list_admins(db: DbSession, _current_user: CurrentUser) -> list[User]:
-    """Повертає список усіх адміністраторів (``id``, ``email``, ``full_name``, ``role``,
-    ``is_active``). Хеш пароля у відповідь ніколи не потрапляє."""
-    return await get_users(db)
+async def list_admins(
+    db: DbSession,
+    _current_user: CurrentUser,
+    skip: SkipQuery = 0,
+    limit: LimitQuery = 100,
+) -> list[User]:
+    return await get_users(db, skip=skip, limit=limit)
 
 
 @router.post(
@@ -54,13 +48,6 @@ async def create_admin(
     db: DbSession,
     _current_user: CurrentUser,
 ) -> User:
-    """Додає нового адміністратора.
-
-    Достатньо передати ``email`` і ``password`` (саме так робить адмін-панель),
-    ``full_name`` і ``role`` — опціональні. Пароль хешується ``bcrypt``,
-    новий акаунт одразу активний, тож під ним можна відразу увійти через
-    ``POST /auth/login``. Якщо email уже зайнятий — ``409 Conflict``.
-    """
     try:
         return await create_user(
             db,
@@ -82,13 +69,7 @@ async def create_admin(
         404: {"description": "Адміністратора не знайдено"},
     },
 )
-async def delete_admin(id: int, db: DbSession, current_user: CurrentUser) -> None:
-    """Видаляє адміністратора за ``id``.
-
-    Видалити власний акаунт не можна (``400 Bad Request``): так адмін не
-    залишиться випадково без доступу, і в системі завжди лишається
-    щонайменше один активний адміністратор — той, хто виконує запит.
-    """
+async def delete_admin(id: PositiveInt32Path, db: DbSession, current_user: CurrentUser) -> None:
     if id == current_user.id:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,

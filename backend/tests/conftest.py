@@ -123,9 +123,11 @@ async def _clean_tables(_migrated_database: None) -> AsyncGenerator[None, None]:
     """
     from sqlalchemy import text
 
+    from core.rate_limit import reset_rate_limiters
     from database import engine
     from models import Base
 
+    reset_rate_limiters()
     tables = Base.metadata.sorted_tables
     if not tables:
         yield
