@@ -46,16 +46,19 @@ export default function Header() {
     const behavior = getScrollBehavior();
 
     if (targetHash) {
-      document.getElementById(targetHash)?.scrollIntoView({ behavior, block: 'start' });
-      if (window.location.hash !== `#${targetHash}`) {
-        window.history.pushState(null, '', href);
+      const target = document.getElementById(targetHash);
+      if (target) {
+        target.scrollIntoView({ behavior, block: 'start' });
+        if (window.location.hash !== `#${targetHash}`) {
+          window.history.pushState(null, '', `${targetPath}${window.location.search}#${targetHash}`);
+        }
       }
       return;
     }
 
     window.scrollTo({ top: 0, behavior });
     if (window.location.hash) {
-      window.history.pushState(null, '', targetPath);
+      window.history.pushState(null, '', `${targetPath}${window.location.search}`);
     }
   }
 
@@ -63,7 +66,6 @@ export default function Header() {
     <li key={href}>
       <Link
         href={href}
-        prefetch={true}
         aria-current={!href.includes('#') && pathname === href ? 'page' : undefined}
         onClick={(e) => handleNavClick(e, href)}
       >
@@ -79,7 +81,6 @@ export default function Header() {
       <div className="hdr-bar">
         <Link
           href="/"
-          prefetch={true}
           className="logo"
           aria-label="Студрада ФПМІ — на головну"
           onClick={(e) => handleNavClick(e, '/')}
