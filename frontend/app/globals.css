@@ -11,6 +11,13 @@
 
 html {
   scroll-behavior: smooth;
+  scroll-padding-top: 63px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
 }
 
 body {
@@ -497,51 +504,6 @@ main {
   transform: rotate(1deg) translateY(-2px);
 }
 
-.page-loading {
-  display: grid;
-  min-height: min(580px, 65vh);
-  place-items: center;
-  padding: 48px 20px;
-}
-
-.page-loading-card {
-  position: relative;
-  display: grid;
-  justify-items: center;
-  gap: 8px;
-  min-width: min(280px, 100%);
-  padding: 42px 52px 36px;
-  background: var(--cream);
-  color: var(--blue);
-  box-shadow: 6px 8px 0 #0004;
-  text-align: center;
-}
-
-.page-loading-symbol {
-  font: 700 64px / 1 var(--bona);
-  color: var(--blue);
-  animation: loading-turn 2s ease-in-out infinite;
-}
-
-.page-loading-card p {
-  margin: 8px 0 0;
-  font: 700 22px var(--bona);
-}
-
-.page-loading-dots {
-  color: var(--blue);
-  letter-spacing: 0.35em;
-  animation: loading-pulse 1.2s ease-in-out infinite;
-}
-
-@keyframes loading-turn {
-  50% { transform: rotate(25deg); }
-}
-
-@keyframes loading-pulse {
-  50% { opacity: 0.35; }
-}
-
 @media (max-width: 800px) {
   .not-found {
     min-height: auto;
@@ -565,11 +527,6 @@ main {
 @media (prefers-reduced-motion: reduce) {
   .not-found-button {
     transition: none;
-  }
-
-  .page-loading-symbol,
-  .page-loading-dots {
-    animation: none;
   }
 }
 
