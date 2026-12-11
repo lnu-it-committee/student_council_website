@@ -1,13 +1,14 @@
-from sqlalchemy import Integer, String, Text
+from sqlalchemy import CheckConstraint, Integer, String, Text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from database import Base
 
 
 class Member(Base):
-    """Учасник Студради (таблиця ``members``)."""
-
     __tablename__ = "members"
+    __table_args__ = (
+        CheckConstraint("display_order >= 0", name="ck_members_display_order_non_negative"),
+    )
 
     id: Mapped[int] = mapped_column(primary_key=True)
     name: Mapped[str] = mapped_column(String(255))
@@ -21,8 +22,8 @@ class Member(Base):
         Integer,
         default=0,
         server_default="0",
+        index=True,
     )
 
     def __repr__(self) -> str:
-        """Короткий опис учасника для логів і налагодження."""
         return f"<Member id={self.id} name={self.name!r} role={self.role!r}>"

@@ -8,11 +8,18 @@ from schemas.document import DocumentCreate
 async def get_documents_list(
     db: AsyncSession,
     category: DocumentCategory | None = None,
+    *,
+    skip: int = 0,
+    limit: int = 100,
 ) -> list[Document]:
-
-    stmt = select(Document).order_by(
-        Document.published_at.desc(),
-        Document.id.desc(),
+    stmt = (
+        select(Document)
+        .order_by(
+            Document.published_at.desc(),
+            Document.id.desc(),
+        )
+        .offset(skip)
+        .limit(limit)
     )
     if category is not None:
         stmt = stmt.where(Document.category == category.value)
