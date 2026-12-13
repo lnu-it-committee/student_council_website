@@ -23,6 +23,7 @@ type Tab = 'news' | 'admins';
 type TabProps = {
   reload: () => Promise<void>;
   fail: (e: unknown) => void;
+  clearError: () => void;
 };
 
 const TORN = {
@@ -62,7 +63,7 @@ function Field({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
-function NewsTab({ items, reload, fail }: TabProps & { items: NewsItem[] }) {
+function NewsTab({ items, reload, fail, clearError }: TabProps & { items: NewsItem[] }) {
   const [title, setTitle] = useState('');
   const [content, setContent] = useState('');
   const [imageUrl, setImageUrl] = useState('');
@@ -74,6 +75,7 @@ function NewsTab({ items, reload, fail }: TabProps & { items: NewsItem[] }) {
 
   async function create(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    clearError();
     setBusy(true);
     setSyncMessage('');
     try {
@@ -96,6 +98,7 @@ function NewsTab({ items, reload, fail }: TabProps & { items: NewsItem[] }) {
   }
 
   async function sync() {
+    clearError();
     setSyncing(true);
     setSyncMessage('');
     try {
@@ -109,7 +112,11 @@ function NewsTab({ items, reload, fail }: TabProps & { items: NewsItem[] }) {
       );
       await reload();
     } catch (err) {
-      fail(err);
+      if (err instanceof ApiError && (err.status === 404 || err.status === 405)) {
+        fail(new Error('Автоматична синхронізація новин наразі ще налаштовується на сервері.'));
+      } else {
+        fail(err);
+      }
     } finally {
       setSyncing(false);
     }
@@ -117,6 +124,7 @@ function NewsTab({ items, reload, fail }: TabProps & { items: NewsItem[] }) {
 
   async function remove(item: NewsItem) {
     if (!window.confirm(`Видалити новину «${item.title}»?`)) return;
+    clearError();
     setDeleting(item.id);
     setSyncMessage('');
     try {
@@ -138,7 +146,10 @@ function NewsTab({ items, reload, fail }: TabProps & { items: NewsItem[] }) {
             <input
               required
               value={title}
-              onChange={(e) => setTitle(e.target.value)}
+              onChange={(e) => {
+                clearError();
+                setTitle(e.target.value);
+              }}
               className={INPUT}
             />
           </Field>
@@ -147,7 +158,10 @@ function NewsTab({ items, reload, fail }: TabProps & { items: NewsItem[] }) {
               type="url"
               placeholder="https://example.com/photo.jpg"
               value={imageUrl}
-              onChange={(e) => setImageUrl(e.target.value)}
+              onChange={(e) => {
+                clearError();
+                setImageUrl(e.target.value);
+              }}
               className={INPUT}
             />
           </Field>
@@ -155,7 +169,10 @@ function NewsTab({ items, reload, fail }: TabProps & { items: NewsItem[] }) {
             <input
               type="datetime-local"
               value={eventDate}
-              onChange={(e) => setEventDate(e.target.value)}
+              onChange={(e) => {
+                clearError();
+                setEventDate(e.target.value);
+              }}
               className={INPUT}
             />
           </Field>
@@ -164,7 +181,10 @@ function NewsTab({ items, reload, fail }: TabProps & { items: NewsItem[] }) {
               required
               rows={6}
               value={content}
-              onChange={(e) => setContent(e.target.value)}
+              onChange={(e) => {
+                clearError();
+                setContent(e.target.value);
+              }}
               className={INPUT}
             />
           </Field>
@@ -250,7 +270,7 @@ function NewsTab({ items, reload, fail }: TabProps & { items: NewsItem[] }) {
   );
 }
 
-function AdminsTab({ items, reload, fail }: TabProps & { items: AdminItem[] }) {
+function AdminsTab({ items, reload, fail, clearError }: TabProps & { items: AdminItem[] }) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
@@ -258,6 +278,7 @@ function AdminsTab({ items, reload, fail }: TabProps & { items: AdminItem[] }) {
 
   async function create(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    clearError();
     setBusy(true);
     try {
       await authFetch('/admins', {
@@ -276,6 +297,7 @@ function AdminsTab({ items, reload, fail }: TabProps & { items: AdminItem[] }) {
 
   async function remove(item: AdminItem) {
     if (!window.confirm(`Видалити адміністратора ${item.email}?`)) return;
+    clearError();
     setDeleting(item.id);
     try {
       await authFetch(`/admins/${item.id}`, { method: 'DELETE' });
@@ -300,7 +322,10 @@ function AdminsTab({ items, reload, fail }: TabProps & { items: AdminItem[] }) {
               required
               autoComplete="off"
               value={email}
-              onChange={(e) => setEmail(e.target.value)}
+              onChange={(e) => {
+                clearError();
+                setEmail(e.target.value);
+              }}
               className={INPUT}
             />
           </Field>
@@ -311,7 +336,10 @@ function AdminsTab({ items, reload, fail }: TabProps & { items: AdminItem[] }) {
               minLength={8}
               autoComplete="new-password"
               value={password}
-              onChange={(e) => setPassword(e.target.value)}
+              onChange={(e) => {
+                clearError();
+                setPassword(e.target.value);
+              }}
               className={INPUT}
             />
           </Field>
@@ -366,16 +394,17 @@ export default function AdminPage() {
   const [admins, setAdmins] = useState<AdminItem[]>([]);
   const [error, setError] = useState('');
 
-  const fail = useCallback(
-    (e: unknown) => {
-      if (e instanceof ApiError && e.status === 401) {
-        router.replace(`/admin/login?error=${encodeURIComponent(e.message)}`);
-        return;
-      }
-      setError(e instanceof Error ? e.message : 'Щось пішло не так');
-    },
-    [router],
-  );
+  const fail = useCallback((e: unknown) => {
+    if (e instanceof ApiError && e.status === 401) {
+      // Full navigation ensures proxy.ts sees the cleared token cookie without router cache.
+      // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+      window.location.assign(`/admin/login?error=${encodeURIComponent(e.message)}`);
+      return;
+    }
+    setError(e instanceof Error ? e.message : 'Щось пішло не так');
+  }, []);
+
+  const clearError = useCallback(() => setError(''), []);
 
   const loadNews = useCallback(async () => {
     try {
@@ -418,7 +447,9 @@ export default function AdminPage() {
 
   function logout() {
     clearToken();
-    router.replace('/admin/login');
+    // Full navigation bypasses any prefetched proxy.ts redirect (/admin/login -> /admin).
+    // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+    window.location.assign('/admin/login');
   }
 
   if (!hasToken) return null;
@@ -450,7 +481,10 @@ export default function AdminPage() {
           type="button"
           role="tab"
           aria-selected={tab === 'news'}
-          onClick={() => setTab('news')}
+          onClick={() => {
+            clearError();
+            setTab('news');
+          }}
           className={tabClass(tab === 'news')}
         >
           Новини
@@ -459,7 +493,10 @@ export default function AdminPage() {
           type="button"
           role="tab"
           aria-selected={tab === 'admins'}
-          onClick={() => setTab('admins')}
+          onClick={() => {
+            clearError();
+            setTab('admins');
+          }}
           className={tabClass(tab === 'admins')}
         >
           Адміністратори
@@ -477,9 +514,9 @@ export default function AdminPage() {
 
       <div className="mt-10">
         {tab === 'news' ? (
-          <NewsTab items={news} reload={loadNews} fail={fail} />
+          <NewsTab items={news} reload={loadNews} fail={fail} clearError={clearError} />
         ) : (
-          <AdminsTab items={admins} reload={loadAdmins} fail={fail} />
+          <AdminsTab items={admins} reload={loadAdmins} fail={fail} clearError={clearError} />
         )}
       </div>
     </section>

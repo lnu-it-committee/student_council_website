@@ -20,7 +20,7 @@ export default function AboutSection() {
                         долучитися до студентського життя? Будемо раді тобі!
                     </p>
                     <div className="btns">
-                        <Link href="#contacts" className="btn f">Долучитись</Link>
+                        <Link href="/contacts" className="btn f">Долучитись</Link>
                     </div>
                 </div>
 

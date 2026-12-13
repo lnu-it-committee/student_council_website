@@ -101,14 +101,6 @@ main {
   text-underline-offset: 6px;
 }
 
-.nav-toggle {
-  position: absolute;
-  opacity: 0;
-  width: 1px;
-  height: 1px;
-  pointer-events: none;
-}
-
 .burger {
   display: none;
   position: relative;
@@ -116,10 +108,14 @@ main {
   width: 44px;
   height: 44px;
   margin-right: -8px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
   cursor: pointer;
 }
 
-.nav-toggle:focus-visible ~ .hdr-bar .burger {
+.burger:focus-visible {
   outline: 2px solid currentColor;
   outline-offset: 2px;
 }
@@ -148,16 +144,16 @@ main {
   top: 29px;
 }
 
-.nav-toggle:checked ~ .hdr-bar .burger span:nth-child(1) {
+.hdr.menu-open .burger span:nth-child(1) {
   top: 22px;
   transform: rotate(45deg);
 }
 
-.nav-toggle:checked ~ .hdr-bar .burger span:nth-child(2) {
+.hdr.menu-open .burger span:nth-child(2) {
   opacity: 0;
 }
 
-.nav-toggle:checked ~ .hdr-bar .burger span:nth-child(3) {
+.hdr.menu-open .burger span:nth-child(3) {
   top: 22px;
   transform: rotate(-45deg);
 }
@@ -175,7 +171,7 @@ main {
     display: block;
   }
 
-  .nav-toggle:checked ~ .mnav {
+  .hdr.menu-open .mnav {
     display: block;
     position: absolute;
     left: 0;
@@ -569,8 +565,10 @@ main {
   }
 
   .not-found-inner { grid-template-columns: 1fr; gap: 42px; }
-  .not-found-art { min-height: 230px; }
-  .not-found-number { font-size: clamp(120px, 40vw, 190px); }
+  .not-found-art { min-height: 250px; padding: 62px 20px 56px; }
+  .not-found-note { top: 18px; font-size: 14px; }
+  .not-found-number { font-size: clamp(88px, 28vw, 140px); }
+  .not-found-equation { right: 10%; bottom: 16px; font-size: 19px; }
 
   .not-found-copy {
     margin: 0 auto;

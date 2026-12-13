@@ -2,21 +2,16 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { useEffect, type MouseEvent } from 'react';
+import { useEffect, useRef, useState, type MouseEvent } from 'react';
 
 const NAV_LINKS = [
   { href: '/', label: 'Головна' },
   { href: '/#about', label: 'Про нас' },
   { href: '/structure', label: 'Структура' },
-  { href: '/#events', label: 'Події' },
-  { href: '/#store', label: 'Амістор' },
-  { href: '/#faq', label: 'Питання' },
+  { href: '/news', label: 'Новини' },
+  { href: '/documents', label: 'Документи' },
+  { href: '/contacts', label: 'Контакти' },
 ] as const;
-
-function closeMenu() {
-  const toggle = document.getElementById('nav-toggle') as HTMLInputElement | null;
-  if (toggle) toggle.checked = false;
-}
 
 function getScrollBehavior(): ScrollBehavior {
   return window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
@@ -24,15 +19,25 @@ function getScrollBehavior(): ScrollBehavior {
 
 export default function Header() {
   const pathname = usePathname();
+  const [menuOpen, setMenuOpen] = useState(false);
+  const burgerRef = useRef<HTMLButtonElement | null>(null);
+  const mobileMenuRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && closeMenu();
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || !menuOpen) return;
+      const focusInsideMenu = mobileMenuRef.current?.contains(document.activeElement);
+      setMenuOpen(false);
+      if (focusInsideMenu) {
+        burgerRef.current?.focus();
+      }
+    };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, []);
+  }, [menuOpen]);
 
   function handleNavClick(e: MouseEvent<HTMLAnchorElement>, href: string) {
-    closeMenu();
+    setMenuOpen(false);
     if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
 
     const hashIndex = href.indexOf('#');
@@ -62,22 +67,26 @@ export default function Header() {
     }
   }
 
-  const navItems = NAV_LINKS.map(({ href, label }) => (
-    <li key={href}>
-      <Link
-        href={href}
-        aria-current={!href.includes('#') && pathname === href ? 'page' : undefined}
-        onClick={(e) => handleNavClick(e, href)}
-      >
-        {label}
-      </Link>
-    </li>
-  ));
+  const navItems = NAV_LINKS.map(({ href, label }) => {
+    const isCurrent =
+      !href.includes('#') &&
+      (pathname === href || (href !== '/' && pathname.startsWith(`${href}/`)));
+
+    return (
+      <li key={href}>
+        <Link
+          href={href}
+          aria-current={isCurrent ? 'page' : undefined}
+          onClick={(e) => handleNavClick(e, href)}
+        >
+          {label}
+        </Link>
+      </li>
+    );
+  });
 
   return (
-    <header className="hdr">
-      <input type="checkbox" id="nav-toggle" className="nav-toggle" aria-label="Відкрити меню" />
-
+    <header className={`hdr${menuOpen ? ' menu-open' : ''}`}>
       <div className="hdr-bar">
         <Link
           href="/"
@@ -92,14 +101,22 @@ export default function Header() {
           <ul>{navItems}</ul>
         </nav>
 
-        <label htmlFor="nav-toggle" className="burger" aria-hidden="true">
-          <span />
-          <span />
-          <span />
-        </label>
+        <button
+          ref={burgerRef}
+          type="button"
+          className="burger"
+          aria-expanded={menuOpen}
+          aria-controls="mobile-menu"
+          aria-label={menuOpen ? 'Закрити меню' : 'Відкрити меню'}
+          onClick={() => setMenuOpen((prev) => !prev)}
+        >
+          <span aria-hidden="true" />
+          <span aria-hidden="true" />
+          <span aria-hidden="true" />
+        </button>
       </div>
 
-      <nav id="mobile-menu" className="mnav" aria-label="Мобільна навігація">
+      <nav ref={mobileMenuRef} id="mobile-menu" className="mnav" aria-label="Мобільна навігація">
         <ul>{navItems}</ul>
       </nav>
     </header>
