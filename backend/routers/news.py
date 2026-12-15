@@ -1,5 +1,6 @@
 """API-маршрути для роботи з новинами та анонсами подій (``/news``)."""
 
+import logging
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
@@ -17,8 +18,10 @@ from models.news import News
 from models.user import User
 from routers.auth import get_current_user
 from schemas.news import NewsCreate, NewsResponse
+from services.news_sync import sync_news
 
 router = APIRouter(prefix="/news", tags=["news"])
+logger = logging.getLogger(__name__)
 
 DbSession = Annotated[AsyncSession, Depends(get_db)]
 CurrentUser = Annotated[User, Depends(get_current_user)]
@@ -74,6 +77,28 @@ async def create_news_item(
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
             detail=str(exc),
+        ) from exc
+
+
+@router.post(
+    "/sync",
+    responses={401: {"description": "Необхідна авторизація"}},
+)
+async def sync_news_items(
+    db: DbSession,
+    _current_user: CurrentUser,
+) -> dict[str, int]:
+    """Синхронізує новини з офіційного сайту та Telegram-каналу."""
+    try:
+        stats = await sync_news(db)
+        await db.commit()
+        return stats
+    except Exception as exc:
+        await db.rollback()
+        logger.exception("Не вдалося завершити ручну синхронізацію новин")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Не вдалося синхронізувати новини",
         ) from exc
 
 

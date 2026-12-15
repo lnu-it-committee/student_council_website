@@ -9,7 +9,7 @@
 import json
 from typing import Annotated
 
-from pydantic import PostgresDsn, field_validator
+from pydantic import Field, PostgresDsn, field_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 
@@ -73,6 +73,12 @@ class Settings(BaseSettings):
 
     TELEGRAM_BOT_TOKEN: str | None = None
     TELEGRAM_ADMIN_CHAT_ID: str | None = None
+
+    WP_API_URL: str = (
+        "https://ami.lnu.edu.ua/wp-json/wp/v2/posts?_embed&per_page=5"
+    )
+    TELEGRAM_CHANNEL: str = "ami_lnu"
+    NEWS_SYNC_INTERVAL_MINUTES: int = Field(default=30, ge=1)
 
     INIT_ADMIN_CHAIR_EMAIL: str | None = None
     INIT_ADMIN_CHAIR_PASSWORD: str | None = None

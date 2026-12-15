@@ -12,7 +12,14 @@ export const metadata: Metadata = {
 };
 
 export default async function NewsPage() {
-  const news = await getNews();
+  const allNews = await getNews();
+  const sourceCounts = { telegram: 0, website: 0 };
+  const news = allNews.filter((item) => {
+    if (item.source === 'manual') return true;
+    if (sourceCounts[item.source] >= 5) return false;
+    sourceCounts[item.source] += 1;
+    return true;
+  });
 
   return (
     <section
@@ -36,6 +43,24 @@ export default async function NewsPage() {
           Актуальні події Студентської ради, дописи з Telegram-каналу та оголошення з офіційного
           сайту ФПМІ в одній стрічці.
         </p>
+        <div className="mt-6 flex flex-wrap gap-3">
+          <a
+            href="https://ami.lnu.edu.ua/news"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="border-2 border-[#F0E7D5] px-5 py-2.5 text-sm font-bold transition-colors hover:bg-[#F0E7D5] hover:text-[#212842]"
+          >
+            Усі новини на сайті ФПМІ ↗
+          </a>
+          <a
+            href="https://t.me/ami_lnu"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="border-2 border-[#F0E7D5] px-5 py-2.5 text-sm font-bold transition-colors hover:bg-[#F0E7D5] hover:text-[#212842]"
+          >
+            Усі новини в Telegram ↗
+          </a>
+        </div>
       </div>
 
       {news.length === 0 ? (
