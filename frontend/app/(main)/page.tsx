@@ -1,7 +1,7 @@
 import Link from 'next/link';
-import AboutSection from './components/AboutSection';
-import HeroSection from './components/HeroSection';
-import NewsCard from './components/NewsCard';
+import AboutSection from '@/app/components/AboutSection';
+import HeroSection from '@/app/components/HeroSection';
+import NewsCard from '@/app/components/NewsCard';
 import { getNews } from '@/lib/api';
 
 export const dynamic = 'force-dynamic';

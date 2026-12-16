@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 function getInitials(name: string): string {
   const parts = name.trim().split(/\s+/).filter(Boolean);
@@ -19,12 +19,22 @@ type MemberAvatarProps = {
  */
 export default function MemberAvatar({ src, name }: MemberAvatarProps) {
   const [failedSrc, setFailedSrc] = useState<string | null>(null);
+  const imgRef = useRef<HTMLImageElement | null>(null);
   const showImage = Boolean(src) && failedSrc !== src;
+
+  useEffect(() => {
+    const img = imgRef.current;
+    // Catch images that already failed during SSR before React attached onError.
+    if (src && img && img.complete && img.naturalWidth === 0) {
+      queueMicrotask(() => setFailedSrc(src));
+    }
+  }, [src]);
 
   if (showImage && src) {
     return (
       // eslint-disable-next-line @next/next/no-img-element
       <img
+        ref={imgRef}
         src={src}
         alt={name}
         loading="lazy"

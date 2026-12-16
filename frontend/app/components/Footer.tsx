@@ -1,3 +1,5 @@
+import Link from 'next/link';
+
 const CONTACTS = {
   email: 'fpmi.studrada@gmail.com',
   telegram: 'https://t.me/Solkafa',
@@ -14,12 +16,13 @@ export default function Footer() {
   return (
     <footer className="ftr" id="contacts">
       <div className="ftr-in">
-        <p className="ftr-eb">07 · зв’язок</p>
+        <p className="ftr-eb">зв’язок</p>
         <h2 className="ftr-title">
           <span>Контакти</span>
         </h2>
         <p className="ftr-lead">Є ідея чи питання? Пишіть нам куди зручно.</p>
         <div className="ftr-links">
+          <Link href="/contacts">✍ Написати студраді</Link>
           <a href={'mailto:' + CONTACTS.email}>✉ Пошта студради</a>
           <a href={CONTACTS.telegram} target="_blank" rel="noopener noreferrer">
             ✈ Telegram голови
