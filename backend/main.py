@@ -1,9 +1,11 @@
+import asyncio
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
+from fastapi import FastAPI, status
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from sqlalchemy import text
 
 from config import settings
@@ -23,13 +25,6 @@ setup_logging()
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI) -> AsyncGenerator[None, None]:
-    """Дії при старті та зупинці застосунку.
-
-    При старті створює відсутні базові акаунти адміністраторів (Голова
-    Студради, Голова ІТ-комітету, загальний акаунт факультету) з даних
-    ``.env`` — див. ``core/init_admins.py``. При зупинці закриває пул
-    з'єднань з базою.
-    """
     await init_base_admins()
     yield
     await close_db()
@@ -41,27 +36,34 @@ app.add_exception_handler(RequestValidationError, validation_exception_handler)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.CORS_ORIGINS,
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_credentials=False,
+    allow_methods=["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
+    allow_headers=["Authorization", "Content-Type"],
 )
 
 app.include_router(auth_router)
 app.include_router(admins_router)
 app.include_router(news_router)
-
 app.include_router(documents_router)
-
 app.include_router(feedback_router)
-
 app.include_router(members_router)
 
 
 @app.get("/health")
-async def health() -> dict[str, str]:
+async def health() -> JSONResponse:
     try:
-        async with engine.connect() as conn:
-            await conn.execute(text("SELECT 1"))
-        return {"status": "ok", "database": "connected"}
+
+        async def _check_db() -> None:
+            async with engine.connect() as conn:
+                await conn.execute(text("SELECT 1"))
+
+        await asyncio.wait_for(_check_db(), timeout=3.0)
+        return JSONResponse(
+            status_code=status.HTTP_200_OK,
+            content={"status": "ok", "database": "connected"},
+        )
     except Exception:
-        return {"status": "ok", "database": "disconnected"}
+        return JSONResponse(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            content={"status": "degraded", "database": "disconnected"},
+        )

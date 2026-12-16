@@ -1,5 +1,6 @@
 """Хешування паролів (``bcrypt``) та робота з JWT-токенами (``PyJWT``)."""
 
+import asyncio
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
@@ -11,17 +12,19 @@ from config import settings
 
 
 class TokenValidationError(Exception):
-    """Виняток, коли JWT-токен невалідний, пошкоджений або прострочений."""
+    pass
 
 
 def hash_password(password: str) -> str:
-    """Повертає безпечний ``bcrypt``-хеш відкритого пароля."""
     hashed = bcrypt.hashpw(password.encode("utf-8"), bcrypt.gensalt())
     return hashed.decode("utf-8")
 
 
+async def hash_password_async(password: str) -> str:
+    return await asyncio.to_thread(hash_password, password)
+
+
 def verify_password(plain_password: str, hashed_password: str) -> bool:
-    """Перевіряє відповідність відкритого пароля збереженому ``bcrypt``-хешу."""
     try:
         return bcrypt.checkpw(
             plain_password.encode("utf-8"),
@@ -29,6 +32,13 @@ def verify_password(plain_password: str, hashed_password: str) -> bool:
         )
     except ValueError:
         return False
+
+
+async def verify_password_async(plain_password: str, hashed_password: str) -> bool:
+    return await asyncio.to_thread(verify_password, plain_password, hashed_password)
+
+
+DUMMY_PASSWORD_HASH: str = hash_password("dummy-timing-guard-password")
 
 
 def create_access_token(
