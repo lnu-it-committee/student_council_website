@@ -36,6 +36,24 @@ export default async function NewsPage() {
           Актуальні події Студентської ради, дописи з Telegram-каналу та оголошення з офіційного
           сайту ФПМІ в одній стрічці.
         </p>
+        <div className="mt-6 flex flex-wrap gap-3">
+          <a
+            href="https://ami.lnu.edu.ua/news"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="border-2 border-[#F0E7D5] px-5 py-2.5 text-sm font-bold transition-colors hover:bg-[#F0E7D5] hover:text-[#212842]"
+          >
+            Усі новини на сайті ФПМІ ↗
+          </a>
+          <a
+            href="https://t.me/ami_lnu"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="border-2 border-[#F0E7D5] px-5 py-2.5 text-sm font-bold transition-colors hover:bg-[#F0E7D5] hover:text-[#212842]"
+          >
+            Усі новини в Telegram ↗
+          </a>
+        </div>
       </div>
 
       {news.length === 0 ? (
