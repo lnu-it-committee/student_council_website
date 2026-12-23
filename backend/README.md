@@ -7,22 +7,41 @@ backend/
 ├── tests/               # Інтеграційні тести (pytest)
 ├── config.py            # Налаштування зі змінних оточення (.env)
 ├── database.py          # Async engine, сесії, Base для моделей
-├── core/                # Безпека, хешування паролів і JWT
+├── core/                # Безпека, логування, rate limiting та обробка помилок
+│   ├── errors.py        # Маскування секретних полів у 422-відповідях
 │   ├── init_admins.py   # Створення базових акаунтів адмінів при старті
+│   ├── logging_setup.py # Налаштування логування (приглушення httpx/httpcore)
+│   ├── rate_limit.py    # Sliding-window rate limiter для публічних ендпоінтів
 │   └── security.py      # bcrypt та PyJWT-токени
 ├── crud/                # Репозиторії та логіка взаємодії з БД
+│   ├── documents.py     # CRUD документів
+│   ├── feedback.py      # CRUD звернень студентів
+│   ├── member.py        # CRUD команди та комітетів
 │   ├── news.py          # CRUD та дедуплікація новин і подій
 │   └── user.py          # CRUD адміністраторів
 ├── models/              # SQLAlchemy-моделі (таблиці БД)
+│   ├── document.py      # Офіційні документи (таблиця documents)
+│   ├── feedback.py      # Звернення студентів (таблиця feedback)
+│   ├── member.py        # Учасники Студради (таблиця members)
 │   ├── news.py          # Новини та анонси подій (таблиця news)
 │   └── user.py          # Адміністратори сайту (таблиця users)
 ├── routers/             # HTTP-роутери FastAPI
 │   ├── admins.py        # Ендпоінти /admins (керування адмінами)
 │   ├── auth.py          # POST /auth/login та get_current_user
+│   ├── dependencies.py  # Спільні FastAPI-залежності (DbSession, пагінація, ID)
+│   ├── documents.py     # Ендпоінти /documents
+│   ├── feedback.py      # Ендпоінти /feedback
+│   ├── members.py       # Ендпоінти /members
 │   └── news.py          # Ендпоінти /news
 ├── schemas/             # Pydantic-схеми запитів і відповідей
+│   ├── common.py        # Спільні валідатори (URL, нульові байти, межі int32)
+│   ├── document.py      # DocumentCreate, DocumentResponse
+│   ├── feedback.py      # FeedbackCreate, FeedbackResponse, FeedbackUpdate
+│   ├── member.py        # MemberCreate, MemberUpdate, MemberResponse
 │   ├── news.py          # NewsCreate, NewsResponse
 │   └── user.py          # LoginRequest, TokenResponse, UserResponse, AdminCreate
+├── services/            # Зовнішні інтеграції
+│   └── telegram_notify.py # Сповіщення про звернення в Telegram
 ├── alembic.ini          # Конфіг Alembic
 └── alembic/
     ├── env.py           # Підключення Alembic до БД і моделей
@@ -96,7 +115,7 @@ Alembic бере адресу бази зі змінної `DATABASE_URL` (фа�
 
 ## Тести (pytest)
 
-Інтеграційні тести лежать у `backend/tests/` і перевіряють API на справжній базі PostgreSQL: `/health`, вхід в адмінку (`/auth/login`), захист і роботу `POST /news` та `DELETE /news/{id}` (зокрема `409` на дублікат).
+Інтеграційні тести лежать у `backend/tests/` і перевіряють API на справжній базі PostgreSQL: `/health`, вхід в адмінку (`/auth/login`), адмінів (`/admins`), новини (`/news`), документи (`/documents`), команду (`/members`), звернення (`/feedback` + Telegram), а також валідацію конфігурації безпеки та маскування помилок.
 
 ### Запуск локально
 1. Запустіть PostgreSQL (з кореня репозиторію): `docker compose up -d postgres`.

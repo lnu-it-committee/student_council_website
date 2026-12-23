@@ -1,23 +1,23 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
-from sqlalchemy.ext.asyncio import AsyncSession
+from fastapi import APIRouter, HTTPException, Query, status
 
 from crud.documents import (
     create_document,
     delete_document,
     get_documents_list,
 )
-from database import get_db
 from models.document import Document, DocumentCategory
-from models.user import User
-from routers.auth import get_current_user
+from routers.dependencies import (
+    CurrentUser,
+    DbSession,
+    LimitQuery,
+    PositiveInt32Path,
+    SkipQuery,
+)
 from schemas.document import DocumentCreate, DocumentResponse
 
 router = APIRouter(prefix="/documents", tags=["documents"])
-
-DbSession = Annotated[AsyncSession, Depends(get_db)]
-CurrentUser = Annotated[User, Depends(get_current_user)]
 
 
 @router.get("", response_model=list[DocumentResponse])
@@ -27,8 +27,10 @@ async def list_documents(
         DocumentCategory | None,
         Query(description="Фільтр за категорією: Положення, Протоколи, Звіти, Кошториси"),
     ] = None,
+    skip: SkipQuery = 0,
+    limit: LimitQuery = 100,
 ) -> list[Document]:
-    return await get_documents_list(db, category=category)
+    return await get_documents_list(db, category=category, skip=skip, limit=limit)
 
 
 @router.post(
@@ -54,7 +56,7 @@ async def create_document_item(
     },
 )
 async def delete_document_item(
-    id: int,
+    id: PositiveInt32Path,
     db: DbSession,
     _current_user: CurrentUser,
 ) -> None:

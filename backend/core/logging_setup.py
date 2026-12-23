@@ -25,3 +25,5 @@ def setup_logging(level: int = logging.INFO) -> None:
     при деплої) не ламається і не дублює вивід.
     """
     logging.basicConfig(level=level, format=LOG_FORMAT)
+    logging.getLogger("httpx").setLevel(logging.WARNING)
+    logging.getLogger("httpcore").setLevel(logging.WARNING)

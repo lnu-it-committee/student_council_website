@@ -1,4 +1,4 @@
-"""Обробники помилок FastAPI, спільні для всього застосунку."""
+from typing import Any
 
 from fastapi import Request
 from fastapi.encoders import jsonable_encoder
@@ -9,34 +9,42 @@ from starlette.status import HTTP_422_UNPROCESSABLE_CONTENT
 SECRET_FIELD_MARKERS: tuple[str, ...] = ("password",)
 
 
+def _is_secret_name(name: str) -> bool:
+    lowered = name.lower()
+    return any(marker in lowered for marker in SECRET_FIELD_MARKERS)
+
+
 def _is_secret_field(location: tuple[int | str, ...]) -> bool:
-    """Чи стосується помилка поля з секретом (напр. ``password``)."""
-    return any(
-        isinstance(part, str) and any(marker in part.lower() for marker in SECRET_FIELD_MARKERS)
-        for part in location
-    )
+    return any(isinstance(part, str) and _is_secret_name(part) for part in location)
+
+
+def _sanitize_value(value: Any) -> Any:
+    if isinstance(value, dict):
+        return {
+            key: "***" if isinstance(key, str) and _is_secret_name(key) else _sanitize_value(val)
+            for key, val in value.items()
+        }
+    if isinstance(value, list):
+        return [_sanitize_value(item) for item in value]
+    return value
+
+
+def _sanitize_error(error: dict[str, Any]) -> dict[str, Any]:
+    loc = tuple(error.get("loc", ()))
+    if _is_secret_field(loc):
+        return {key: value for key, value in error.items() if key != "input"}
+    if "input" not in error:
+        return error
+    sanitized = dict(error)
+    sanitized["input"] = _sanitize_value(error["input"])
+    return sanitized
 
 
 async def validation_exception_handler(
     _request: Request,
     exc: RequestValidationError,
 ) -> JSONResponse:
-    """Повертає ``422`` у стандартному форматі FastAPI, але без відкритих паролів.
-
-    Стандартний обробник FastAPI кладе в кожну помилку поле ``input`` —
-    значення, яке надіслав клієнт. Для поля ``password`` це означає, що
-    відкритий пароль (напр. закороткий у ``POST /admins``) опиниться в тілі
-    відповіді, а звідти — у логах проксі чи системи моніторингу. Тут
-    ``input`` прибирається з помилок полів, у назві яких є ``password``;
-    решта відповіді (``type``, ``loc``, ``msg``) не змінюється, тож фронтенд
-    читає ``detail[0].msg`` як і раніше.
-    """
-    errors = [
-        {key: value for key, value in error.items() if key != "input"}
-        if _is_secret_field(tuple(error.get("loc", ())))
-        else error
-        for error in exc.errors()
-    ]
+    errors = [_sanitize_error(error) for error in exc.errors()]
     return JSONResponse(
         status_code=HTTP_422_UNPROCESSABLE_CONTENT,
         content={"detail": jsonable_encoder(errors)},

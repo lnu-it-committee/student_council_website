@@ -1,31 +1,40 @@
 from typing import Annotated
 
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator
+from pydantic import (
+    AfterValidator,
+    BaseModel,
+    ConfigDict,
+    Field,
+    StringConstraints,
+    field_validator,
+)
+from pydantic_core import PydanticCustomError
+
+from schemas.common import (
+    PG_INT32_MAX,
+    blank_to_none,
+    reject_null_bytes,
+    validate_optional_http_url,
+)
 
 ShortText = Annotated[
     str,
     StringConstraints(strip_whitespace=True, min_length=1, max_length=255),
+    AfterValidator(reject_null_bytes),
 ]
 GroupText = Annotated[
     str,
     StringConstraints(strip_whitespace=True, min_length=1, max_length=50),
+    AfterValidator(reject_null_bytes),
 ]
 LongText = Annotated[
     str,
-    StringConstraints(strip_whitespace=True, min_length=1),
+    StringConstraints(strip_whitespace=True, min_length=1, max_length=5000),
+    AfterValidator(reject_null_bytes),
 ]
 
 
-def _blank_to_none(value: str | None) -> str | None:
-    if isinstance(value, str):
-        stripped = value.strip()
-        return stripped or None
-    return value
-
-
 class MemberCreate(BaseModel):
-    """Схема для додавання учасника Студради з адмін-панелі."""
-
     name: ShortText
     group: GroupText
     role: ShortText
@@ -33,18 +42,20 @@ class MemberCreate(BaseModel):
     bio: LongText
     photo_url: str | None = Field(default=None, max_length=2048)
     telegram_url: str | None = Field(default=None, max_length=2048)
-    display_order: int = Field(default=0, ge=0)
+    display_order: int = Field(default=0, ge=0, le=PG_INT32_MAX)
 
-    @field_validator("committee", "photo_url", "telegram_url", mode="before")
+    @field_validator("committee", mode="before")
     @classmethod
-    def normalize_optional(cls, value: str | None) -> str | None:
-        """Перетворює порожній рядок на ``None``."""
-        return _blank_to_none(value)
+    def normalize_committee(cls, value: str | None) -> str | None:
+        return reject_null_bytes(blank_to_none(value))
+
+    @field_validator("photo_url", "telegram_url", mode="before")
+    @classmethod
+    def normalize_urls(cls, value: str | None) -> str | None:
+        return validate_optional_http_url(value)
 
 
 class MemberUpdate(BaseModel):
-    """Схема для часткового оновлення учасника (``PATCH``)."""
-
     name: ShortText | None = None
     group: GroupText | None = None
     role: ShortText | None = None
@@ -52,26 +63,27 @@ class MemberUpdate(BaseModel):
     bio: LongText | None = None
     photo_url: str | None = Field(default=None, max_length=2048)
     telegram_url: str | None = Field(default=None, max_length=2048)
-    display_order: int | None = Field(default=None, ge=0)
+    display_order: int | None = Field(default=None, ge=0, le=PG_INT32_MAX)
 
     @field_validator("name", "group", "role", "bio", "display_order", mode="before")
     @classmethod
     def forbid_null(cls, value: object) -> object:
-        """Забороняє ``null`` для обов'язкових полів."""
         if value is None:
-            raise ValueError("Поле не може бути null")
+            raise PydanticCustomError("null_forbidden", "Поле не може бути null")
         return value
 
-    @field_validator("committee", "photo_url", "telegram_url", mode="before")
+    @field_validator("committee", mode="before")
     @classmethod
-    def normalize_optional(cls, value: str | None) -> str | None:
-        """Перетворює порожній рядок на ``None``."""
-        return _blank_to_none(value)
+    def normalize_committee(cls, value: str | None) -> str | None:
+        return reject_null_bytes(blank_to_none(value))
+
+    @field_validator("photo_url", "telegram_url", mode="before")
+    @classmethod
+    def normalize_urls(cls, value: str | None) -> str | None:
+        return validate_optional_http_url(value)
 
 
 class MemberResponse(BaseModel):
-    """Схема відповіді з даними учасника Студради."""
-
     model_config = ConfigDict(from_attributes=True)
 
     id: int

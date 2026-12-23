@@ -1,38 +1,40 @@
-"""API-маршрути для звернень студентів із форми «Контакти» (``/feedback``)."""
-
 from typing import Annotated
 
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, status
-from sqlalchemy.ext.asyncio import AsyncSession
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, status
 
+from core.rate_limit import feedback_rate_limiter
 from crud.feedback import (
     create_feedback,
     delete_feedback,
     get_feedback_list,
     update_feedback_resolved,
 )
-from database import get_db
 from models.feedback import Feedback
-from models.user import User
-from routers.auth import get_current_user
+from routers.dependencies import (
+    CurrentUser,
+    DbSession,
+    LimitQuery,
+    PositiveInt32Path,
+    SkipQuery,
+)
 from schemas.feedback import FeedbackCreate, FeedbackResponse, FeedbackUpdate
 from services.telegram_notify import notify_telegram
 
 router = APIRouter(prefix="/feedback", tags=["feedback"])
-
-DbSession = Annotated[AsyncSession, Depends(get_db)]
-CurrentUser = Annotated[User, Depends(get_current_user)]
 
 
 @router.post(
     "",
     response_model=FeedbackResponse,
     status_code=status.HTTP_201_CREATED,
+    responses={429: {"description": "Забагато запитів"}},
 )
 async def submit_feedback(
-    payload: FeedbackCreate, db: DbSession, background_tasks: BackgroundTasks
+    payload: FeedbackCreate,
+    db: DbSession,
+    background_tasks: BackgroundTasks,
+    _rate_limit: Annotated[None, Depends(feedback_rate_limiter)],
 ) -> Feedback:
-    """Приймає запитання чи звернення від студента (публічний ендпоінт)."""
     feedback = await create_feedback(db, payload)
 
     text = (
@@ -53,13 +55,9 @@ async def submit_feedback(
 async def list_feedback(
     db: DbSession,
     _current_user: CurrentUser,
-    skip: Annotated[int, Query(ge=0, description="Кількість записів для пропуску")] = 0,
-    limit: Annotated[
-        int,
-        Query(ge=1, le=200, description="Максимальна кількість записів у відповіді"),
-    ] = 50,
+    skip: SkipQuery = 0,
+    limit: LimitQuery = 50,
 ) -> list[Feedback]:
-    """Повертає звернення студентів для адміністратора (спочатку нові)."""
     return await get_feedback_list(db, skip=skip, limit=limit)
 
 
@@ -72,7 +70,10 @@ async def list_feedback(
     },
 )
 async def update_feedback(
-    feedback_id: int, payload: FeedbackUpdate, db: DbSession, _current_user: CurrentUser
+    feedback_id: PositiveInt32Path,
+    payload: FeedbackUpdate,
+    db: DbSession,
+    _current_user: CurrentUser,
 ) -> Feedback:
     feedback = await update_feedback_resolved(db, feedback_id, payload)
     if feedback is None:
@@ -90,7 +91,7 @@ async def update_feedback(
     },
 )
 async def delete_feedback_item(
-    feedback_id: int,
+    feedback_id: PositiveInt32Path,
     db: DbSession,
     _current_user: CurrentUser,
 ) -> None:

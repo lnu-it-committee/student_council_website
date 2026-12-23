@@ -1,14 +1,16 @@
-"""Pydantic-схеми для валідації запитів і відповідей API."""
-
 from schemas.document import DocumentCreate, DocumentResponse
-from schemas.feedback import FeedbackCreate, FeedbackResponse
+from schemas.feedback import FeedbackCreate, FeedbackResponse, FeedbackUpdate
 from schemas.member import MemberCreate, MemberResponse, MemberUpdate
 from schemas.news import NewsCreate, NewsResponse
-from schemas.user import LoginRequest, TokenResponse, UserResponse
+from schemas.user import AdminCreate, LoginRequest, TokenResponse, UserResponse
 
 __all__ = [
+    "AdminCreate",
+    "DocumentCreate",
+    "DocumentResponse",
     "FeedbackCreate",
     "FeedbackResponse",
+    "FeedbackUpdate",
     "LoginRequest",
     "MemberCreate",
     "MemberResponse",
@@ -17,6 +19,4 @@ __all__ = [
     "NewsResponse",
     "TokenResponse",
     "UserResponse",
-    "DocumentCreate",
-    "DocumentResponse",
 ]

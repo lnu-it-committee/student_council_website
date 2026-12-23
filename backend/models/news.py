@@ -17,7 +17,7 @@
 from datetime import datetime
 from enum import StrEnum
 
-from sqlalchemy import CheckConstraint, DateTime, String, Text, func
+from sqlalchemy import CheckConstraint, DateTime, String, Text, UniqueConstraint, func
 from sqlalchemy.orm import Mapped, mapped_column
 
 from database import Base
@@ -78,6 +78,7 @@ class News(Base):
             "source IN ('manual', 'telegram', 'website')",
             name="ck_news_source",
         ),
+        UniqueConstraint("source", "external_id", name="uq_news_source_external_id"),
     )
 
     id: Mapped[int] = mapped_column(primary_key=True)
@@ -88,6 +89,7 @@ class News(Base):
     published_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         server_default=func.now(),
+        index=True,
     )
     source: Mapped[str] = mapped_column(
         String(20),
@@ -95,8 +97,8 @@ class News(Base):
         server_default=NewsSource.MANUAL.value,
     )
     source_url: Mapped[str | None] = mapped_column(String(2048))
-    external_id: Mapped[str | None] = mapped_column(String(255), unique=True)
-    content_hash: Mapped[str | None] = mapped_column(String(64), index=True)
+    external_id: Mapped[str | None] = mapped_column(String(255))
+    content_hash: Mapped[str | None] = mapped_column(String(64), unique=True, index=True)
 
     def __repr__(self) -> str:
         """Короткий опис запису для логів і налагодження."""
