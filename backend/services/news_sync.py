@@ -5,11 +5,13 @@ import hashlib
 import logging
 import re
 import unicodedata
-from dataclasses import dataclass
+import xml.etree.ElementTree as ET
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
 from difflib import SequenceMatcher
+from email.utils import parsedate_to_datetime
 from typing import Any
-from urllib.parse import urlsplit
+from urllib.parse import parse_qs, urlsplit
 
 import httpx
 from bs4 import BeautifulSoup
@@ -71,8 +73,7 @@ def _html_to_text(markup: str, *, preserve_blocks: bool = False) -> str:
         line_break.replace_with("\n")
     if preserve_blocks:
         for element in soup.find_all(
-            ["address", "article", "blockquote", "div", "h1", "h2", "h3",
-             "li", "p", "section"]
+            ["address", "article", "blockquote", "div", "h1", "h2", "h3", "li", "p", "section"]
         ):
             element.append("\n")
     text = soup.get_text(separator="", strip=False)
@@ -99,61 +100,121 @@ def _safe_url(value: Any) -> str | None:
     return value.strip()
 
 
-def _parse_wordpress_post(post: dict[str, Any]) -> ParsedNews:
-    post_id = post["id"]
-    title_markup = post.get("title", {}).get("rendered", "")
-    content_markup = post.get("content", {}).get("rendered", "")
-    title = _html_to_text(title_markup)[:500].strip()
-    content = _html_to_text(content_markup, preserve_blocks=True)
-    if not title or not content:
-        raise ValueError("У записі WordPress відсутній заголовок або текст")
+def _safe_wordpress_url(value: Any) -> str | None:
+    url = _safe_url(value)
+    if url is None or urlsplit(url).hostname != "ami.lnu.edu.ua":
+        return None
+    return url
 
-    date_value = post.get("date_gmt") or post.get("date")
-    if not isinstance(date_value, str):
-        raise ValueError("У записі WordPress відсутня дата")
-    published_at = _parse_datetime(date_value)
 
-    embedded = post.get("_embedded", {})
-    media = embedded.get("wp:featuredmedia", []) if isinstance(embedded, dict) else []
-    image_url = None
-    if isinstance(media, list) and media and isinstance(media[0], dict):
-        image_url = _safe_url(media[0].get("source_url"))
+def _strip_wordpress_footer(markup: str) -> str:
+    soup = BeautifulSoup(markup, "html.parser")
+    for paragraph in soup.find_all("p"):
+        paragraph_text = (
+            paragraph.get_text(" ", strip=True).casefold().replace("’", "'").replace("ʼ", "'")
+        )
+        if paragraph_text.startswith("запис ") and "спершу з'явиться на" in paragraph_text:
+            paragraph.decompose()
+    return _html_to_text(str(soup), preserve_blocks=True)
 
-    source_url = _safe_url(post.get("link"))
-    if source_url is None:
-        raise ValueError("У записі WordPress відсутнє коректне посилання")
 
-    content_hash, normalized_title, normalized_content = _content_fingerprint(
-        title, content
-    )
+def _rss_item_value(item: ET.Element, name: str) -> str:
+    for child in item:
+        if child.tag.rsplit("}", 1)[-1] == name:
+            return (child.text or "").strip()
+    return ""
+
+
+def _wordpress_post_id(guid: str) -> str:
+    parsed_guid = urlsplit(guid)
+    post_id = parse_qs(parsed_guid.query).get("p", [None])[0]
+    if post_id is None:
+        match = re.search(r"(?:[?&]p=|/)(\d+)(?:[/?#&]|$)", guid)
+        post_id = match.group(1) if match else None
+    if not post_id or not post_id.isdigit():
+        raise ValueError("У GUID WordPress не вдалося знайти ID запису")
+    return post_id
+
+
+def _parse_wordpress_item(item: ET.Element) -> ParsedNews:
+    title = _html_to_text(_rss_item_value(item, "title"))[:500].strip()
+    source_url = _safe_wordpress_url(_rss_item_value(item, "link"))
+    guid = _rss_item_value(item, "guid")
+    date_value = _rss_item_value(item, "pubDate")
+    description = _strip_wordpress_footer(_rss_item_value(item, "description"))
+    if not title or source_url is None or not date_value:
+        raise ValueError("У RSS-записі WordPress бракує заголовка, посилання або дати")
+
+    published_at = parsedate_to_datetime(date_value)
+    if published_at.tzinfo is None:
+        published_at = published_at.replace(tzinfo=UTC)
+    content_hash, normalized_title, normalized_content = _content_fingerprint(title, description)
     return ParsedNews(
         title=title,
-        content=content,
+        content=description,
         published_at=published_at,
         source=NewsSource.WEBSITE,
         source_url=source_url,
-        external_id=f"wp_{post_id}",
-        image_url=image_url,
+        external_id=f"wp_{_wordpress_post_id(guid)}",
+        image_url=None,
         content_hash=content_hash,
         normalized_title=normalized_title,
         normalized_content=normalized_content,
     )
 
 
-def _parse_wordpress(payload: Any) -> tuple[list[ParsedNews], int]:
-    if not isinstance(payload, list):
-        raise ValueError("WordPress API повернув відповідь не у форматі списку")
+def _parse_wordpress_feed(feed_xml: str) -> tuple[list[ParsedNews], int]:
+    root = ET.fromstring(feed_xml)
+    channel = next(
+        (element for element in root if element.tag.rsplit("}", 1)[-1] == "channel"),
+        None,
+    )
+    if channel is None:
+        raise ValueError("RSS WordPress не містить channel")
+
     parsed_posts: list[ParsedNews] = []
     errors = 0
-    for post in payload[:_MAX_POSTS_PER_SOURCE]:
+    items = [item for item in channel if item.tag.rsplit("}", 1)[-1] == "item"]
+    for item in items[:_MAX_POSTS_PER_SOURCE]:
         try:
-            if not isinstance(post, dict):
-                raise ValueError("Некоректний формат запису WordPress")
-            parsed_posts.append(_parse_wordpress_post(post))
-        except (AttributeError, KeyError, TypeError, ValueError) as exc:
+            parsed_posts.append(_parse_wordpress_item(item))
+        except (TypeError, ValueError) as exc:
             errors += 1
-            logger.warning("Не вдалося розібрати запис WordPress: %s", exc)
+            logger.warning("Не вдалося розібрати запис RSS WordPress: %s", exc)
     return parsed_posts, errors
+
+
+def _extract_wordpress_article(html: str) -> tuple[str | None, str | None]:
+    soup = BeautifulSoup(html, "html.parser")
+    image = soup.select_one('meta[property="og:image"][content]')
+    image_url = _safe_url(image.get("content")) if image else None
+    article = soup.select_one(".entry-content, .post-content, .article-content, article")
+    if article is None:
+        return None, image_url
+
+    for element in article.select("script, style, noscript"):
+        element.decompose()
+    content = _strip_wordpress_footer(str(article))
+    return content or None, image_url
+
+
+async def _enrich_wordpress_post(
+    client: httpx.AsyncClient,
+    post: ParsedNews,
+) -> ParsedNews:
+    response = await client.get(post.source_url)
+    response.raise_for_status()
+    full_content, image_url = _extract_wordpress_article(response.text)
+    content = full_content or post.content
+    content_hash, normalized_title, normalized_content = _content_fingerprint(post.title, content)
+    return replace(
+        post,
+        content=content,
+        image_url=image_url,
+        content_hash=content_hash,
+        normalized_title=normalized_title,
+        normalized_content=normalized_content,
+    )
 
 
 def _parse_telegram(html: str, channel: str) -> tuple[list[ParsedNews], int, int]:
@@ -195,9 +256,7 @@ def _parse_telegram(html: str, channel: str) -> tuple[list[ParsedNews], int, int
         image_match = _PHOTO_URL_RE.search(style)
         image_url = _safe_url(image_match.group(2)) if image_match else None
 
-        content_hash, normalized_title, normalized_content = _content_fingerprint(
-            title, content
-        )
+        content_hash, normalized_title, normalized_content = _content_fingerprint(title, content)
         parsed_posts.append(
             ParsedNews(
                 title=title,
@@ -221,7 +280,12 @@ async def _find_exact_duplicate(
     parsed_news: ParsedNews,
 ) -> News | None:
     result = await db.execute(
-        select(News).where(News.external_id == parsed_news.external_id).limit(1)
+        select(News)
+        .where(
+            News.source == parsed_news.source.value,
+            News.external_id == parsed_news.external_id,
+        )
+        .limit(1)
     )
     existing = result.scalar_one_or_none()
     if existing is not None:
@@ -236,16 +300,10 @@ def _is_fuzzy_duplicate(candidate: ParsedNews, existing: News) -> bool:
     existing_title = _normalize_text(existing.title)
     existing_content = _normalize_text(existing.content[:200])
     title_match = bool(candidate.normalized_title and existing_title) and (
-        SequenceMatcher(
-            None, candidate.normalized_title, existing_title
-        ).ratio()
-        >= 0.75
+        SequenceMatcher(None, candidate.normalized_title, existing_title).ratio() >= 0.75
     )
     content_match = bool(candidate.normalized_content and existing_content) and (
-        SequenceMatcher(
-            None, candidate.normalized_content, existing_content
-        ).ratio()
-        >= 0.75
+        SequenceMatcher(None, candidate.normalized_content, existing_content).ratio() >= 0.75
     )
     return title_match or content_match
 
@@ -256,9 +314,7 @@ async def _find_fuzzy_duplicate(
 ) -> News | None:
     cutoff = datetime.now(UTC) - timedelta(days=7)
     result = await db.execute(
-        select(News)
-        .where(News.published_at >= cutoff)
-        .order_by(News.published_at.desc())
+        select(News).where(News.published_at >= cutoff).order_by(News.published_at.desc())
     )
     for existing in result.scalars():
         if _is_fuzzy_duplicate(parsed_news, existing):
@@ -283,8 +339,7 @@ async def sync_news(db: AsyncSession) -> dict[str, int]:
     async with _SYNC_LOCK:
         headers = {
             "User-Agent": (
-                "Mozilla/5.0 (compatible; StudentCouncilNewsSync/1.0; "
-                "+https://ami.lnu.edu.ua)"
+                "Mozilla/5.0 (compatible; StudentCouncilNewsSync/1.0; +https://ami.lnu.edu.ua)"
             )
         }
         try:
@@ -294,13 +349,36 @@ async def sync_news(db: AsyncSession) -> dict[str, int]:
                 follow_redirects=True,
             ) as client:
                 try:
-                    response = await client.get(settings.WP_API_URL)
+                    response = await client.get(settings.WP_FEED_URL)
                     response.raise_for_status()
-                    posts, parse_errors = _parse_wordpress(response.json())
+                    feed_posts, parse_errors = _parse_wordpress_feed(response.text)
                     stats["errors"] += parse_errors
+                    enriched_posts = await asyncio.gather(
+                        *(_enrich_wordpress_post(client, post) for post in feed_posts),
+                        return_exceptions=True,
+                    )
+                    posts = []
+                    for post, result in zip(feed_posts, enriched_posts, strict=True):
+                        if isinstance(result, Exception):
+                            stats["errors"] += 1
+                            logger.warning(
+                                "Не вдалося завантажити повний текст новини %s; "
+                                "використовуємо RSS-опис: %s",
+                                post.external_id,
+                                result,
+                            )
+                            result = post
+                        if not result.content.strip():
+                            stats["errors"] += 1
+                            logger.warning(
+                                "Пропущено новину %s без тексту",
+                                result.external_id,
+                            )
+                            continue
+                        posts.append(result)
                 except Exception:
                     stats["errors"] += 1
-                    logger.exception("Не вдалося синхронізувати новини з WordPress")
+                    logger.exception("Не вдалося синхронізувати новини з RSS WordPress")
                     posts = []
 
                 try:
@@ -309,9 +387,7 @@ async def sync_news(db: AsyncSession) -> dict[str, int]:
                         raise ValueError("Некоректне ім'я Telegram-каналу")
                     response = await client.get(f"https://t.me/s/{channel}")
                     response.raise_for_status()
-                    telegram_posts, skipped, parse_errors = _parse_telegram(
-                        response.text, channel
-                    )
+                    telegram_posts, skipped, parse_errors = _parse_telegram(response.text, channel)
                     stats["skipped"] += skipped
                     stats["errors"] += parse_errors
                 except Exception:

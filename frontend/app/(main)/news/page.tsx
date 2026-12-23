@@ -12,14 +12,7 @@ export const metadata: Metadata = {
 };
 
 export default async function NewsPage() {
-  const allNews = await getNews();
-  const sourceCounts = { telegram: 0, website: 0 };
-  const news = allNews.filter((item) => {
-    if (item.source === 'manual') return true;
-    if (sourceCounts[item.source] >= 5) return false;
-    sourceCounts[item.source] += 1;
-    return true;
-  });
+  const news = await getNews();
 
   return (
     <section
